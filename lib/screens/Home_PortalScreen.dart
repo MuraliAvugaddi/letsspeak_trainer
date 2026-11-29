@@ -19,6 +19,7 @@ import 'package:letsspeak_trainer/screens/TeacherLoginScreen.dart';
 import 'package:letsspeak_trainer/screens/AssemblyJoinScreen.dart';
 import 'package:letsspeak_trainer/screens/BestStudentsScreen.dart';
 import 'package:letsspeak_trainer/screens/class_hands_panel.dart';
+import 'package:letsspeak_trainer/screens/club_trainer_panel.dart';
 
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
@@ -1674,6 +1675,37 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
   bool get _isHindiTrainer => (widget.teacherData['language'] ?? '').toString().toLowerCase() == 'hindi';
 
+  /// 🗣 club trainer (Section = "Club"): runs the stage club instead of a section class
+  bool get _isClubTrainer =>
+      (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase() ==
+      'club';
+
+  /// Club panel button: back into the running club, or start it
+  void _clubStartOrReturn() {
+    final activeCall = GlobalAudioOverlayController.currentCall;
+    if (activeCall == null) {
+      _startTeacherAudioBroadcast();
+      return;
+    }
+    GlobalAudioOverlayController.removeOverlay();
+    Get.to(
+      () => TeacherBroadcastScreen(
+        call: activeCall,
+        language: widget.teacherData['language']?.toString() ?? 'English',
+        stage: (widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1').toString(),
+        section: 'club',
+        enrolledStudents: const [],
+        teacherData: widget.teacherData,
+        onCallEnded: () {
+          if (mounted) setState(() {});
+        },
+      ),
+    );
+  }
+
   /// "stage2" → "Stage 2"
   String _stageName(String v) => 'Stage ${v.replaceAll(RegExp(r'[^0-9]'), '')}';
 
@@ -1904,7 +1936,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             .toString()
             .toLowerCase();
 
-    final String section = language.toLowerCase() == "hindi"
+    // 🗣 club trainer → the stage club (one room for every section / timing)
+    final bool club = _isClubTrainer;
+    final String section = club
+        ? "club"
+        : language.toLowerCase() == "hindi"
         ? "none"
         : (widget.teacherData['section'] ??
                 widget.teacherData['teacherSection'] ??
@@ -1922,7 +1958,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       // In parallel: Stream client (usually already ready) + server creates today's class
       final results = await Future.wait<Object>([
         StreamManager.clientFor(userId: teacherId, userName: teacherName),
-        _prepareCallOnServer(language, stage, section),
+        _prepareCallOnServer(language, stage, section, type: club ? 'club' : 'class'),
       ]);
       final client = results[0] as StreamVideo;
       final callId = results[1] as String;
@@ -1962,7 +1998,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         call: call,
         language: language,
         stage: stage,
-        section: section == 'none' ? '' : section.toUpperCase(),
+        section: section == 'none' ? '' : club ? 'Club' : section.toUpperCase(),
         teacherId: teacherId,
       );
 
@@ -1974,7 +2010,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           stage: stage,
         ),
       );
-      unawaited(_publishLiveLink(callId, language, stage, section));
+      if (!club) unawaited(_publishLiveLink(callId, language, stage, section));
 
       GlobalAudioOverlayController.removeOverlay();
 
@@ -1984,7 +2020,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           language: language,
           stage: stage,
           section: section,
-          enrolledStudents: allAssignedStudents,
+          enrolledStudents: club ? const [] : allAssignedStudents,
           teacherData: widget.teacherData,
           onCallEnded: () {
             if (mounted) setState(() {});
@@ -2016,8 +2052,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   Future<String> _prepareCallOnServer(
     String language,
     String stage,
-    String section,
-  ) async {
+    String section, {
+    String type = 'class',
+  }) async {
     final teacherId =
         (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '').toString();
     // 📶 weak internet: one lost request is not a failure → try 3 times
@@ -2033,7 +2070,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 "language": language,
                 "stage": stage,
                 "section": section,
-                "type": "class",
+                "type": type,
               }),
             )
             .timeout(const Duration(seconds: 25));
@@ -2204,7 +2241,21 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                   constraints: const BoxConstraints(maxWidth: 1320),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    children: _isClubTrainer
+                        ? [
+                            // 🗣 club trainer: the club + today's club visitors
+                            if (_assemblyOn) ...[
+                              _buildAssemblyCard(),
+                              const SizedBox(height: 16),
+                            ],
+                            ClubTrainerPanel(
+                              teacherData: widget.teacherData,
+                              isLive: GlobalAudioOverlayController.currentCall != null,
+                              isStarting: isStartingBroadcast,
+                              onStartOrReturn: _clubStartOrReturn,
+                            ),
+                          ]
+                        : [
                       if (isDesktop)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2319,7 +2370,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Trainer Classroom',
+                  _isClubTrainer ? 'Club Trainer' : 'Trainer Classroom',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
@@ -2329,7 +2380,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                   ),
                 ),
                 Text(
-                  '$language • $stageName • ${hasSection ? 'Section $section' : mode}',
+                  _isClubTrainer
+                      ? '$language Club • Stage ${stageName.replaceAll(RegExp(r'[^0-9]'), '')}'
+                      : '$language • $stageName • ${hasSection ? 'Section $section' : mode}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
@@ -4164,7 +4217,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       await c.leave();
     } catch (_) {}
     await TrainerOnlineSession.leave();
-    unawaited(_deleteLiveLink());
+    if (widget.section.toLowerCase() != 'club') unawaited(_deleteLiveLink());
 
     GlobalAudioOverlayController.removeOverlay();
     widget.onCallEnded?.call();
@@ -4296,7 +4349,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Live Classroom',
+            widget.section.toLowerCase() == 'club' ? 'Speaking Club' : 'Live Classroom',
             style: GoogleFonts.poppins(
               color: Colors.white,
               fontSize: 15,
@@ -4304,7 +4357,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
             ),
           ),
           Text(
-            '${widget.language} • ${widget.stage.toUpperCase()}${english ? ' • Section ${widget.section.toUpperCase()}' : ''}',
+            widget.section.toLowerCase() == 'club'
+                ? '${widget.language} Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')} Club • all sections'
+                : '${widget.language} • ${widget.stage.toUpperCase()}${english ? ' • Section ${widget.section.toUpperCase()}' : ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(

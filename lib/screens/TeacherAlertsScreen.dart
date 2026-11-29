@@ -24,8 +24,29 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   static const Color muted = Color(0xFF667F95);
   static const Color line = Color(0xFFE1EBF3);
 
-  static const List<String> _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  static const List<String> _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  static const List<String> _days = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
 
   /// 'all' | 'today' | 'yesterday' | 'day' (= _pickedDay)
   String _when = 'all';
@@ -39,7 +60,8 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
 
   // ---------------------------------------------------------------- dates
   static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
-  static DateTime? _timeOf(Map a) => DateTime.tryParse('${a['createdAt'] ?? ''}')?.toLocal();
+  static DateTime? _timeOf(Map a) =>
+      DateTime.tryParse('${a['createdAt'] ?? ''}')?.toLocal();
 
   String _dayTitle(DateTime day) {
     final today = _dayOf(DateTime.now());
@@ -54,7 +76,8 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
     return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  String _shortDay(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+  String _shortDay(DateTime d) =>
+      '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
 
   bool _matches(Map a) {
     if (_when == 'all') return true;
@@ -83,7 +106,11 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
       helpText: 'Show new students of this day',
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: navy, onPrimary: Colors.white, onSurface: text),
+          colorScheme: const ColorScheme.light(
+            primary: navy,
+            onPrimary: Colors.white,
+            onSurface: text,
+          ),
           dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
         ),
         child: child!,
@@ -97,13 +124,15 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   }
 
   // ---------------------------------------------------------------- texts
-  String _stage(String s) => s.replaceAll(RegExp(r'stage', caseSensitive: false), 'Stage ');
+  String _stage(String s) =>
+      s.replaceAll(RegExp(r'stage', caseSensitive: false), 'Stage ');
 
   String _by(Map a) {
     final name = '${a['byName'] ?? ''}'.trim();
     final role = '${a['byRole'] ?? ''}';
     final who = role == 'manager' ? 'Manager' : 'Admin';
-    final how = {
+    final how =
+        {
           'promoted': 'Promoted by',
           'rejoined': 'Brought back by',
           'mode': 'Moved by',
@@ -116,7 +145,13 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   String? _period(Map a) {
     final until = DateTime.tryParse('${a['until'] ?? ''}')?.toLocal();
     if (until == null) return null;
-    final how = const {'1d': 'For 1 day', '2d': 'For 2 days', '1w': 'For 1 week'}['${a['duration'] ?? ''}'] ?? 'For a few days';
+    final how =
+        const {
+          '1d': 'For 1 day',
+          '2d': 'For 2 days',
+          '1w': 'For 1 week',
+        }['${a['duration'] ?? ''}'] ??
+        'For a few days';
     return '$how • till ${_shortDay(until)}';
   }
 
@@ -134,10 +169,21 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('New students', style: GoogleFonts.poppins(color: text, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(
+              'New students',
+              style: GoogleFonts.poppins(
+                color: text,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             Text(
               'Students the admin added to your class',
-              style: GoogleFonts.poppins(color: muted, fontSize: 11.5, fontWeight: FontWeight.w500),
+              style: GoogleFonts.poppins(
+                color: muted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -168,9 +214,9 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
             final list = all.where(_matches).toList();
             final today = _dayOf(DateTime.now());
             int countOn(DateTime day) => all.where((a) {
-                  final t = _timeOf(a);
-                  return t != null && _dayOf(t) == day;
-                }).length;
+              final t = _timeOf(a);
+              return t != null && _dayOf(t) == day;
+            }).length;
 
             // group by day (newest first)
             final groups = <DateTime, List<Map<String, dynamic>>>{};
@@ -185,7 +231,11 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
               children: [
-                _filters(all.length, countOn(today), countOn(today.subtract(const Duration(days: 1)))),
+                _filters(
+                  all.length,
+                  countOn(today),
+                  countOn(today.subtract(const Duration(days: 1))),
+                ),
                 const SizedBox(height: 12),
                 if (list.isEmpty)
                   ValueListenableBuilder<bool>(
@@ -193,7 +243,9 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                     builder: (_, busy, __) => Padding(
                       padding: const EdgeInsets.only(top: 80),
                       child: busy && all.isEmpty
-                          ? const Center(child: CircularProgressIndicator(color: teal))
+                          ? const Center(
+                              child: CircularProgressIndicator(color: teal),
+                            )
                           : _empty(),
                     ),
                   )
@@ -215,7 +267,13 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   }
 
   Widget _filters(int all, int today, int yesterday) {
-    Widget chip(String key, String label, int? n, {IconData? icon, VoidCallback? onTap}) {
+    Widget chip(
+      String key,
+      String label,
+      int? n, {
+      IconData? icon,
+      VoidCallback? onTap,
+    }) {
       final sel = _when == key;
       return Padding(
         padding: const EdgeInsets.only(right: 8),
@@ -237,20 +295,35 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                   Icon(icon, size: 15, color: sel ? Colors.white : navy),
                   const SizedBox(width: 5),
                 ],
-                Text(label,
-                    style: GoogleFonts.poppins(
-                        color: sel ? Colors.white : text, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    color: sel ? Colors.white : text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 if (n != null) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
-                      color: sel ? Colors.white.withValues(alpha: 0.2) : teal.withValues(alpha: 0.14),
+                      color: sel
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : teal.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(7),
                     ),
-                    child: Text('$n',
-                        style: GoogleFonts.poppins(
-                            color: sel ? Colors.white : navy, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                    child: Text(
+                      '$n',
+                      style: GoogleFonts.poppins(
+                        color: sel ? Colors.white : navy,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -269,7 +342,9 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
           chip('yesterday', 'Yesterday', yesterday),
           chip(
             'day',
-            _when == 'day' && _pickedDay != null ? _shortDay(_pickedDay!) : 'Pick a day',
+            _when == 'day' && _pickedDay != null
+                ? _shortDay(_pickedDay!)
+                : 'Pick a day',
             null,
             icon: Icons.calendar_month_rounded,
             onTap: _pickDay,
@@ -284,9 +359,23 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
       padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
       child: Row(
         children: [
-          Text(_dayTitle(day), style: GoogleFonts.poppins(color: text, fontSize: 14, fontWeight: FontWeight.w800)),
+          Text(
+            _dayTitle(day),
+            style: GoogleFonts.poppins(
+              color: text,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(width: 8),
-          Text('$n new', style: GoogleFonts.poppins(color: muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          Text(
+            '$n new',
+            style: GoogleFonts.poppins(
+              color: muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(width: 10),
           const Expanded(child: Divider(color: line, height: 1)),
         ],
@@ -306,11 +395,26 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
         Container(
           width: 76,
           height: 76,
-          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: line)),
-          child: const Icon(Icons.notifications_none_rounded, color: navy, size: 36),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: line),
+          ),
+          child: const Icon(
+            Icons.notifications_none_rounded,
+            color: navy,
+            size: 36,
+          ),
         ),
         const SizedBox(height: 14),
-        Text(title, style: GoogleFonts.poppins(color: text, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          title,
+          style: GoogleFonts.poppins(
+            color: text,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -336,7 +440,14 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
         children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(label, style: GoogleFonts.poppins(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -356,8 +467,17 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: unread ? teal : line, width: unread ? 1.4 : 1),
-        boxShadow: [BoxShadow(color: navy.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4))],
+        border: Border.all(
+          color: unread ? teal : line,
+          width: unread ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -372,8 +492,14 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                     CircleAvatar(
                       radius: 22,
                       backgroundColor: teal.withValues(alpha: 0.15),
-                      child: Text(initial,
-                          style: GoogleFonts.poppins(color: navy, fontSize: 17, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        initial,
+                        style: GoogleFonts.poppins(
+                          color: navy,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                     if (unread)
                       Positioned(
@@ -399,18 +525,35 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(color: text, fontSize: 15, fontWeight: FontWeight.w800)),
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: text,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                           if (unread)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(color: teal, borderRadius: BorderRadius.circular(6)),
-                              child: Text('NEW',
-                                  style: GoogleFonts.poppins(
-                                      color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: teal,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'NEW',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -419,10 +562,20 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _chip(Icons.school_rounded, '${a['language'] ?? 'English'} ${_stage('${a['stage'] ?? ''}')}'),
-                          if (section.isNotEmpty) _chip(Icons.groups_rounded, 'Section $section'),
-                          if (offline) _chip(Icons.apartment_rounded, 'Offline'),
-                          if (period != null) _chip(Icons.event_repeat_rounded, period, color: amber),
+                          _chip(
+                            Icons.school_rounded,
+                            '${a['language'] ?? 'English'} ${_stage('${a['stage'] ?? ''}')}',
+                          ),
+                          if (section.isNotEmpty)
+                            _chip(Icons.groups_rounded, 'Section $section'),
+                          if (offline)
+                            _chip(Icons.apartment_rounded, 'Offline'),
+                          if (period != null)
+                            _chip(
+                              Icons.event_repeat_rounded,
+                              period,
+                              color: amber,
+                            ),
                         ],
                       ),
                     ],
@@ -439,23 +592,61 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
               color: Color(0xFFF4F8FB),
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.schedule_rounded, size: 16, color: navy),
-                const SizedBox(width: 6),
-                Text(
-                  batch.isEmpty ? 'No timing yet' : batch,
-                  style: GoogleFonts.poppins(color: navy, fontSize: 12.5, fontWeight: FontWeight.w800),
+                // line 1: class timing (left) • when (right)
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 16, color: navy),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        batch.isEmpty ? 'No timing yet' : batch,
+                        style: GoogleFonts.poppins(
+                          color: navy,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (t != null)
+                      Text(
+                        _clock(t),
+                        style: GoogleFonts.poppins(
+                          color: muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '${_by(a)}${t == null ? '' : ' • ${_clock(t)}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: GoogleFonts.poppins(color: muted, fontSize: 10.5, fontWeight: FontWeight.w500),
-                  ),
+                const SizedBox(height: 5),
+                // line 2: FULL "Added by Manager <name>" (never cut)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      '${a['byRole'] ?? ''}' == 'manager'
+                          ? Icons.manage_accounts_rounded
+                          : Icons.admin_panel_settings_rounded,
+                      size: 15,
+                      color: muted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _by(a),
+                        softWrap: true,
+                        style: GoogleFonts.poppins(
+                          color: muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

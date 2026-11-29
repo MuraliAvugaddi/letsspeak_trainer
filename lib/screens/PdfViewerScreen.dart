@@ -5,15 +5,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:http/http.dart' as http;
 
 class PdfViewerScreen extends StatefulWidget {
   final String fileName;
   final String stageFolder;
 
+  /// 📚 PDF uploaded by the admin (server). When set, it is downloaded
+  /// instead of reading the app's built-in assets.
+  final String? url;
+  final int version;
+
   const PdfViewerScreen({
     super.key,
     required this.fileName,
     required this.stageFolder,
+    this.url,
+    this.version = 1,
   });
 
   @override
@@ -60,6 +68,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   // ============================================================
 
   Future<void> _loadPdfFromAsset() async {
+    if ((widget.url ?? '').startsWith('http')) return _loadPdfFromUrl();
     try {
       String cleanFileName = widget.fileName.trim();
 
@@ -116,6 +125,36 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             'inside the selected stage folder.\n\n'
             'Error: $e';
 
+        isLoading = false;
+      });
+    }
+  }
+
+  /// Downloads once and keeps a copy, so re-opening the same lesson is instant.
+  Future<void> _loadPdfFromUrl() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final safe = widget.fileName.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
+      final file = File('${dir.path}/materials/${safe}_v${widget.version}.pdf');
+      if (!await file.exists() || await file.length() < 100) {
+        final res = await http.get(Uri.parse(widget.url!)).timeout(const Duration(seconds: 60));
+        if (res.statusCode != 200 || res.bodyBytes.length < 100) {
+          throw 'Download failed (${res.statusCode})';
+        }
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(res.bodyBytes, flush: true);
+      }
+      if (!mounted) return;
+      setState(() {
+        localPdfPath = file.path;
+        isLoading = false;
+        errorMessage = '';
+      });
+    } catch (e) {
+      debugPrint('PDF Download Error: $e');
+      if (!mounted) return;
+      setState(() {
+        errorMessage = 'We could not download this PDF.\n\nPlease check your internet and try again.';
         isLoading = false;
       });
     }

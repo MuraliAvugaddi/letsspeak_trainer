@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:letsspeak_trainer/Api/batch_slots.dart';
+import 'package:letsspeak_trainer/screens/club_access_sheet.dart';
 
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
@@ -30,9 +31,95 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
   bool isCheckingIn = false;
 
   List<Map<String, dynamic>> attendanceList = [];
+
+  // 🗣 club access of students (userId → "stage2") in my language
+  Map<String, String> _clubOf = {};
+
+  String get _myLanguage =>
+      (widget.teacherData['language']?.toString() ?? 'English').toLowerCase() ==
+          'hindi'
+      ? 'Hindi'
+      : 'English';
+
+  Future<void> _loadClubAccess() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse(
+              '${ApiEndpoints.baseUrl}/clubs/access?language=$_myLanguage',
+            ),
+            headers: ApiHeaders.auth(),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200 || !mounted) return;
+      final d = jsonDecode(res.body);
+      final map = <String, String>{};
+      for (final r in (d['rows'] as List? ?? [])) {
+        if (r is Map) map['${r['userId']}'] = '${r['stage']}';
+      }
+      setState(() => _clubOf = map);
+    } catch (_) {}
+  }
+
+  /// "Club" button on a student → choose club Stage 1–5 → student gets a notification
+  Future<void> _openClubAccess(Map<String, dynamic> student) async {
+    final id = (student['userId'] ?? '').toString();
+    if (id.isEmpty) return;
+    final changed = await showClubAccessSheet(
+      context,
+      userId: id,
+      name: (student['userName'] ?? 'Student').toString(),
+      lockLanguage: _myLanguage,
+    );
+    if (changed) _loadClubAccess();
+  }
+
+  Widget _clubButton(Map<String, dynamic> student) {
+    final String st = _clubOf[(student['userId'] ?? '').toString()] ?? '';
+    final bool has = st.isNotEmpty;
+    final c = has ? const Color(0xFF12B76A) : navy;
+    return Tooltip(
+      message: has
+          ? 'In club ${st.replaceAll('stage', 'Stage ')} • change'
+          : 'Give club access',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _openClubAccess(student),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: c.withOpacity(.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: c.withOpacity(.25)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                has ? Icons.forum_rounded : Icons.add_comment_outlined,
+                size: 13,
+                color: c,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                has ? 'Club ${st.replaceAll(RegExp(r'[^0-9]'), '')}' : 'Club',
+                style: GoogleFonts.poppins(
+                  color: c,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String activeBatch = 'all'; // "all" | "none" | canonical batch label
   Map<String, dynamic>? teacherAttendanceRecord;
-  Map<String, dynamic>? batchSummary; // per-timing present / late / absent / other timing
+  Map<String, dynamic>?
+  batchSummary; // per-timing present / late / absent / other timing
   DateTime selectedDate = DateTime.now();
   Timer? _pollingTimer; // 🚀 Added background timer for auto-updates
 
@@ -175,6 +262,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           }
 
           tempList.add({
+            "userId": (student['_id'] ?? student['id'] ?? '').toString(),
             "userName": student['name'] ?? "Unknown Student",
             "status": student['attendanceStatus'] ?? "Absent",
             "totalMinutes": student['totalMinutesSpent'] ?? 0,
@@ -202,6 +290,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
             isLoading = false;
           });
         }
+        _loadClubAccess();
       } else {
         if (mounted) setState(() => isLoading = false);
       }
@@ -296,7 +385,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
       );
 
       // 👔 managers have no attendance → the server saves nothing
-      final bool noAttendance = res.statusCode == 200 &&
+      final bool noAttendance =
+          res.statusCode == 200 &&
           (() {
             try {
               return jsonDecode(res.body)['noAttendance'] == true;
@@ -946,7 +1036,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                   color: teal.withOpacity(.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.record_voice_over_rounded, color: teal, size: 18),
+                child: const Icon(
+                  Icons.record_voice_over_rounded,
+                  color: teal,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1079,20 +1173,20 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     final double progress = total == 0 ? 0 : attended / total;
 
     Widget pill(String text, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: color.withOpacity(.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            text,
-            style: GoogleFonts.poppins(
-              color: color == yellow ? const Color(0xFF9A7B00) : color,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        );
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: GoogleFonts.poppins(
+          color: color == yellow ? const Color(0xFF9A7B00) : color,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
 
     return InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -1155,7 +1249,10 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
               runSpacing: 5,
               children: [
                 pill('${_toInt(c['present'])} on time', green),
-                pill('${_toInt(c['late']) + _toInt(c['partial'])} late', yellow),
+                pill(
+                  '${_toInt(c['late']) + _toInt(c['partial'])} late',
+                  yellow,
+                ),
                 pill('${_toInt(c['absent'])} absent', red),
                 if (_toInt(c['fromOther']) > 0)
                   pill('+${_toInt(c['fromOther'])} from other timing', blue),
@@ -1178,10 +1275,25 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
 
     final sections = <List<dynamic>>[
       ['On time', listOf('present'), green, Icons.check_circle_rounded],
-      ['Late', [...listOf('late'), ...listOf('partial')], const Color(0xFFC78B00), Icons.schedule_rounded],
+      [
+        'Late',
+        [...listOf('late'), ...listOf('partial')],
+        const Color(0xFFC78B00),
+        Icons.schedule_rounded,
+      ],
       ['Absent', listOf('absent'), red, Icons.cancel_rounded],
-      ['Came from another timing', listOf('fromOther'), blue, Icons.login_rounded],
-      ['Attended another timing (counted)', listOf('elsewhere'), navy, Icons.swap_horiz_rounded],
+      [
+        'Came from another timing',
+        listOf('fromOther'),
+        blue,
+        Icons.login_rounded,
+      ],
+      [
+        'Attended another timing (counted)',
+        listOf('elsewhere'),
+        navy,
+        Icons.swap_horiz_rounded,
+      ],
     ];
 
     Get.bottomSheet(
@@ -1226,7 +1338,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                         padding: const EdgeInsets.only(top: 10, bottom: 6),
                         child: Row(
                           children: [
-                            Icon(sec[3] as IconData, size: 16, color: sec[2] as Color),
+                            Icon(
+                              sec[3] as IconData,
+                              size: 16,
+                              color: sec[2] as Color,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               '${sec[0]} • ${(sec[1] as List).length}',
@@ -1239,7 +1355,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                           ],
                         ),
                       ),
-                      for (final p in (sec[1] as List).cast<Map<String, dynamic>>())
+                      for (final p
+                          in (sec[1] as List).cast<Map<String, dynamic>>())
                         _batchPersonRow(p, sec[0] as String),
                     ],
                 ],
@@ -1257,9 +1374,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     final mins = _toInt(p['minutes']);
     String detail;
     if (group.startsWith('Came from')) {
-      detail = 'Own timing ${BatchSlots.shortOf(p['ownBatch'], fallback: 'not set')}';
+      detail =
+          'Own timing ${BatchSlots.shortOf(p['ownBatch'], fallback: 'not set')}';
     } else if (group.startsWith('Attended another')) {
-      detail = 'Joined ${BatchSlots.shortOf(p['joinedBatch'], fallback: 'another timing')}';
+      detail =
+          'Joined ${BatchSlots.shortOf(p['joinedBatch'], fallback: 'another timing')}';
     } else if (group == 'Absent') {
       detail = 'Not joined';
     } else {
@@ -1387,6 +1506,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
             DataColumn(label: Text('TIME')),
             DataColumn(label: Text('ACTIVE')),
             DataColumn(label: Text('PRACTICE')),
+            DataColumn(label: Text('CLUB')),
           ],
           rows: students.map((student) {
             final String name =
@@ -1479,9 +1599,13 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                         )
                       : Text(
                           '—',
-                          style: GoogleFonts.poppins(color: textSecondary, fontSize: 11),
+                          style: GoogleFonts.poppins(
+                            color: textSecondary,
+                            fontSize: 11,
+                          ),
                         ),
                 ),
+                DataCell(_clubButton(student)),
               ],
             );
           }).toList(),
@@ -1536,42 +1660,92 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Row(
+                    const SizedBox(height: 6),
+                    // ⏰ every detail fully visible (wraps to the next line, never "…")
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
                       children: [
-                        Icon(
-                          time != null
-                              ? Icons.login_rounded
-                              : Icons.schedule_rounded,
-                          color: textSecondary,
-                          size: 12,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '${BatchSlots.shortOf(student['batchTime'], fallback: 'No timing')} • '
-                            '${time != null ? 'Joined $time • $mins mins' : 'Not joined yet'}'
-                            '${student['practiced'] == true ? ' • 🎤 Practiced${_toInt(student['practiceRating']) > 0 ? ' ★${_toInt(student['practiceRating'])}' : ''}' : ''}'
-                            '${student['otherBatch'] == true ? ' • Joined ${BatchSlots.shortOf(student['joinedBatch'], fallback: 'another timing')}' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                              color: textSecondary,
-                              fontSize: 9.5,
-                            ),
+                        _miniInfo(
+                          Icons.schedule_rounded,
+                          BatchSlots.shortOf(
+                            student['batchTime'],
+                            fallback: 'No timing',
                           ),
+                          navy,
                         ),
+                        if (time != null) ...[
+                          _miniInfo(
+                            Icons.login_rounded,
+                            'Joined $time',
+                            const Color(0xFF16A66A),
+                          ),
+                          _miniInfo(Icons.timer_outlined, '$mins mins', navy),
+                        ] else
+                          _miniInfo(
+                            Icons.hourglass_empty_rounded,
+                            'Not joined yet',
+                            textSecondary,
+                          ),
+                        if (student['practiced'] == true)
+                          _miniInfo(
+                            Icons.mic_rounded,
+                            'Practiced${_toInt(student['practiceRating']) > 0 ? ' ★${_toInt(student['practiceRating'])}' : ''}',
+                            const Color(0xFF7A5AF8),
+                          ),
+                        if (student['otherBatch'] == true)
+                          _miniInfo(
+                            Icons.swap_horiz_rounded,
+                            'Joined ${BatchSlots.shortOf(student['joinedBatch'], fallback: 'another timing')}',
+                            const Color(0xFFD97706),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              _statusBadge(status.toUpperCase(), color),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _statusBadge(status.toUpperCase(), color),
+                  const SizedBox(height: 6),
+                  _clubButton(student),
+                ],
+              ),
             ],
           ),
         );
       }).toList(),
+    );
+  }
+
+  /// small "⏰ 5:30 – 7:00 AM" pill — text is never cut
+  Widget _miniInfo(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.08),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              softWrap: true,
+              style: GoogleFonts.poppins(
+                color: deepNavy,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1695,7 +1869,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
   String? _fmtTime(dynamic iso) {
     if (iso == null) return null;
     try {
-      return DateFormat('hh:mm a').format(DateTime.parse(iso.toString()).toLocal());
+      return DateFormat(
+        'hh:mm a',
+      ).format(DateTime.parse(iso.toString()).toLocal());
     } catch (_) {
       return null;
     }

@@ -3,6 +3,7 @@ import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:letsspeak_trainer/screens/PdfViewerScreen.dart';
+import 'package:letsspeak_trainer/screens/server_materials_view.dart';
 
 class TeacherMaterialsScreen extends StatelessWidget {
   final Map<String, dynamic> teacherData;
@@ -329,6 +330,12 @@ class TeacherMaterialsScreen extends StatelessWidget {
     final langKey = isHindi ? 'Hindi' : 'English';
     final List<String> assignedFiles =
         allNotes[langKey]?[assignedStageKey] ?? [];
+
+    // 📚 English Stage 5 / 6 / 7 (month-wise) and any stage without built-in
+    // PDFs → lessons uploaded by the admin, same Month → Day view as students.
+    if ((!isHindi && stageNumber >= 5) || assignedFiles.isEmpty) {
+      return ServerMaterialsView(language: langKey, stageNumber: stageNumber);
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {

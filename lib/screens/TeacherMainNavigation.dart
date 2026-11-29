@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:letsspeak_trainer/screens/Home_PortalScreen.dart';
 import 'package:letsspeak_trainer/screens/TrainerInboxScreen.dart';
+import 'package:letsspeak_trainer/screens/club_members_screen.dart';
 import 'package:letsspeak_trainer/services/trainer_requests.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
@@ -23,6 +24,14 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
 
   late final List<Widget> _screens;
 
+  // 🗣 club trainer: no class → "Members" (her club's students) instead of Inbox
+  final GlobalKey<ClubMembersScreenState> _membersKey = GlobalKey<ClubMembersScreenState>();
+  bool get _isClub =>
+      (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString().trim().toLowerCase() ==
+      'club';
+  String get _tab1Label => _isClub ? 'Members' : 'Inbox';
+  IconData get _tab1Icon => _isClub ? Icons.how_to_reg_rounded : Icons.notifications_rounded;
+
   // ============================================================
   // LETSSPEAK BRAND COLORS
   // ============================================================
@@ -43,7 +52,9 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
 
     _screens = [
       TeacherPortalScreen(teacherData: widget.teacherData),
-      const TrainerInboxScreen(), // 🙋 student requests + 👋 new students
+      _isClub
+          ? ClubMembersScreen(key: _membersKey, teacherData: widget.teacherData) // 🗣 club students
+          : const TrainerInboxScreen(), // 🙋 student requests + 👋 new students
       TeacherMaterialsScreen(teacherData: widget.teacherData),
       TeacherTestsScreen(
         teacherData: widget.teacherData,
@@ -73,8 +84,12 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
   void _select(int index) {
     setState(() => _currentIndex = index);
     // looked at the list → not "new" any more
-    if (index == 1)
+    if (index == 1 && _isClub) {
+      _membersKey.currentState?.markSeen();
+      _membersKey.currentState?.load(silent: true);
+    } else if (index == 1) {
       Future.delayed(const Duration(seconds: 2), TrainerAlerts.markAllRead);
+    }
   }
 
   @override
@@ -133,8 +148,8 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
               Expanded(
                 child: _buildNavItem(
                   index: 1,
-                  icon: Icons.notifications_rounded,
-                  label: 'Inbox',
+                  icon: _tab1Icon,
+                  label: _tab1Label,
                 ),
               ),
               Expanded(
@@ -168,6 +183,19 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
   // 🔴 number of new students on the "New" tab
   Widget _withBadge(int index, Widget icon) {
     if (index != 1) return icon;
+    if (_isClub) {
+      // 🔴 new students in my club
+      return ValueListenableBuilder<int>(
+        valueListenable: ClubMembersBadge.newCount,
+        builder: (_, n, child) => Badge(
+          isLabelVisible: n > 0,
+          label: Text(n > 99 ? '99+' : '$n'),
+          backgroundColor: const Color(0xFFE85D5D),
+          child: child,
+        ),
+        child: icon,
+      );
+    }
     // 🔴 new students + student requests waiting for me
     return AnimatedBuilder(
       animation: Listenable.merge([TrainerAlerts.unread, TrainerRequests.open]),
@@ -291,8 +319,8 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
                 const SizedBox(width: 12),
                 _buildWebNavItem(
                   index: 1,
-                  icon: Icons.notifications_rounded,
-                  label: 'Inbox',
+                  icon: _tab1Icon,
+                  label: _tab1Label,
                 ),
                 const SizedBox(width: 12),
                 _buildWebNavItem(
@@ -342,7 +370,7 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
         curve: Curves.easeOut,
         width: 150,
         height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: selected
               ? brandNavy.withValues(alpha: 0.09)
@@ -379,15 +407,19 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
               ),
             ),
 
-            const SizedBox(width: 11),
+            const SizedBox(width: 9),
 
-            Text(
+            Flexible(
+              child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected ? brandNavy : brandNavy.withValues(alpha: 0.60),
               ),
+            ),
             ),
           ],
         ),
