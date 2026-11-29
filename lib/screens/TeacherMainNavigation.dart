@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:letsspeak_trainer/screens/chat/stage_chat.dart'; // 💬
 import 'package:letsspeak_trainer/screens/Home_PortalScreen.dart';
 import 'package:letsspeak_trainer/screens/TrainerInboxScreen.dart';
 import 'package:letsspeak_trainer/screens/club_members_screen.dart';
-import 'package:letsspeak_trainer/services/trainer_requests.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
 import 'package:letsspeak_trainer/screens/TeacherMaterialsScreen.dart';
@@ -66,6 +66,7 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
     final id = (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '')
         .toString();
     TrainerAlerts.start(id);
+    StageChat.start(); // 💬 red count for student chats
     PushService.register();
     TrainerAlerts.openTab.addListener(_openAlerts);
   }
@@ -198,9 +199,9 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
     }
     // 🔴 new students + student requests waiting for me
     return AnimatedBuilder(
-      animation: Listenable.merge([TrainerAlerts.unread, TrainerRequests.open]),
+      animation: Listenable.merge([TrainerAlerts.unread, StageChat.unreadVN]),
       builder: (_, child) {
-        final n = TrainerAlerts.unread.value + TrainerRequests.open.value;
+        final n = TrainerAlerts.unread.value + StageChat.unreadVN.value;
         return Badge(
           isLabelVisible: n > 0,
           label: Text(n > 99 ? '99+' : '$n'),

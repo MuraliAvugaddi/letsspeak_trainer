@@ -104,19 +104,40 @@ class _SoundSheet extends StatelessWidget {
                   child: Container(
                     width: 40,
                     height: 4,
-                    decoration: BoxDecoration(color: _line, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(
+                      color: _line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text('Sound', style: GoogleFonts.poppins(color: _text, fontSize: 17, fontWeight: FontWeight.w800)),
+                Text(
+                  'Sound',
+                  style: GoogleFonts.poppins(
+                    color: _text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 Text(
                   'Where do you want to hear the class?',
-                  style: GoogleFonts.poppins(color: _muted, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: GoogleFonts.poppins(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 for (final o in choices) _option(o, o == route),
                 const SizedBox(height: 14),
-                Text('Voice volume', style: GoogleFonts.poppins(color: _text, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                Text(
+                  'Voice volume',
+                  style: GoogleFonts.poppins(
+                    color: _text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -135,12 +156,20 @@ class _SoundSheet extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, size: 16, color: _navy),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: _navy,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Bluetooth or earphones connected? The class sound goes there by itself.',
-                          style: GoogleFonts.poppins(color: _muted, fontSize: 11, height: 1.35),
+                          style: GoogleFonts.poppins(
+                            color: _muted,
+                            fontSize: 11,
+                            height: 1.35,
+                          ),
                         ),
                       ),
                     ],
@@ -167,7 +196,10 @@ class _SoundSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selected ? _teal : _line, width: selected ? 1.6 : 1),
+              border: Border.all(
+                color: selected ? _teal : _line,
+                width: selected ? 1.6 : 1,
+              ),
             ),
             child: Row(
               children: [
@@ -178,7 +210,11 @@ class _SoundSheet extends StatelessWidget {
                     color: selected ? _teal : _navy.withOpacity(.08),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(classSoundIcon(o), size: 19, color: selected ? Colors.white : _navy),
+                  child: Icon(
+                    classSoundIcon(o),
+                    size: 19,
+                    color: selected ? Colors.white : _navy,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -189,16 +225,29 @@ class _SoundSheet extends StatelessWidget {
                         ClassSound.label(o),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(color: _text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.poppins(
+                          color: _text,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       Text(
                         _hint(o),
-                        style: GoogleFonts.poppins(color: _muted, fontSize: 11, fontWeight: FontWeight.w500),
+                        style: GoogleFonts.poppins(
+                          color: _muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                if (selected) const Icon(Icons.check_circle_rounded, color: _teal, size: 22),
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: _teal,
+                    size: 22,
+                  ),
               ],
             ),
           ),
@@ -225,7 +274,11 @@ class _SoundSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                const [Icons.volume_down_rounded, Icons.volume_up_rounded, Icons.campaign_rounded][i],
+                const [
+                  Icons.volume_down_rounded,
+                  Icons.volume_up_rounded,
+                  Icons.campaign_rounded,
+                ][i],
                 size: 16,
                 color: selected ? Colors.white : _navy,
               ),
@@ -255,7 +308,12 @@ class TrainerLogoAvatar extends StatelessWidget {
   final double radius;
   final bool ring;
   final Color ringColor;
-  const TrainerLogoAvatar({super.key, required this.radius, this.ring = false, this.ringColor = _teal});
+  const TrainerLogoAvatar({
+    super.key,
+    required this.radius,
+    this.ring = false,
+    this.ringColor = _teal,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -281,8 +339,10 @@ class TrainerLogoAvatar extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
-            cacheWidth: (size * 3).round(), // small copy in memory (the file is big)
-            errorBuilder: (_, __, ___) => Icon(Icons.school_rounded, color: _navy, size: radius),
+            cacheWidth: (size * 3)
+                .round(), // small copy in memory (the file is big)
+            errorBuilder: (_, __, ___) =>
+                Icon(Icons.school_rounded, color: _navy, size: radius),
           ),
         ),
       ),
@@ -307,12 +367,15 @@ class WeakNetDot extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 1.5),
         ),
-        child: Icon(Icons.signal_wifi_bad_rounded, size: size * .58, color: Colors.white),
+        child: Icon(
+          Icons.signal_wifi_bad_rounded,
+          size: size * .58,
+          color: Colors.white,
+        ),
       ),
     );
   }
 }
-
 
 // =========================================================================
 // 📺 SMALL WINDOW — what the class looks like on top of WhatsApp / other apps
@@ -399,7 +462,10 @@ class _PipCard extends StatelessWidget {
                               Container(
                                 width: 10,
                                 height: 10,
-                                decoration: const BoxDecoration(color: Color(0xFFFF4D4F), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFF4D4F),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -416,17 +482,23 @@ class _PipCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           ValueListenableBuilder<bool>(
                             valueListenable: ClassPip.onCall,
-                            builder: (context, onCall, _) => ValueListenableBuilder<String>(
-                              valueListenable: ClassPip.speaking,
-                              builder: (context, who, _) => Text(
-                                onCall
-                                    ? 'Paused — you are on a call'
-                                    : (who.isEmpty ? 'Class is running' : '$who is speaking'),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(color: const Color(0xFFB9D3E6), fontSize: 14),
-                              ),
-                            ),
+                            builder: (context, onCall, _) =>
+                                ValueListenableBuilder<String>(
+                                  valueListenable: ClassPip.speaking,
+                                  builder: (context, who, _) => Text(
+                                    onCall
+                                        ? 'Paused — you are on a call'
+                                        : (who.isEmpty
+                                              ? 'Class is running'
+                                              : '$who is speaking'),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      color: const Color(0xFFB9D3E6),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
                           ),
                         ],
                       ),
@@ -439,7 +511,10 @@ class _PipCard extends StatelessWidget {
                     ValueListenableBuilder<bool>(
                       valueListenable: ClassPip.micOn,
                       builder: (context, on, _) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: on ? _teal : const Color(0xFF3A5268),
                           borderRadius: BorderRadius.circular(20),
@@ -447,11 +522,19 @@ class _PipCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(on ? Icons.mic_rounded : Icons.mic_off_rounded, color: Colors.white, size: 18),
+                            Icon(
+                              on ? Icons.mic_rounded : Icons.mic_off_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               on ? 'Mic on' : 'Muted',
-                              style: GoogleFonts.poppins(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -462,25 +545,32 @@ class _PipCard extends StatelessWidget {
                     Expanded(
                       child: ValueListenableBuilder<String>(
                         valueListenable: ClassPip.note,
-                        builder: (context, note, _) => ValueListenableBuilder<bool>(
-                          valueListenable: ClassPip.weakNet,
-                          builder: (context, weak, _) {
-                            final warn = note.isNotEmpty || weak;
-                            return Text(
-                              note.isNotEmpty
-                                  ? note
-                                  : (weak ? '📶 Your internet is weak' : 'Tap → 🎤 mute / unmute'),
-                              textAlign: TextAlign.right,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
-                                color: warn ? const Color(0xFFFFC857) : const Color(0xFF8FB0C8),
-                                fontSize: 12.5,
-                                fontWeight: warn ? FontWeight.w600 : FontWeight.w400,
-                              ),
-                            );
-                          },
-                        ),
+                        builder: (context, note, _) =>
+                            ValueListenableBuilder<bool>(
+                              valueListenable: ClassPip.weakNet,
+                              builder: (context, weak, _) {
+                                final warn = note.isNotEmpty || weak;
+                                return Text(
+                                  note.isNotEmpty
+                                      ? note
+                                      : (weak
+                                            ? '📶 Your internet is weak'
+                                            : 'Tap → 🎤 mute / unmute'),
+                                  textAlign: TextAlign.right,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.poppins(
+                                    color: warn
+                                        ? const Color(0xFFFFC857)
+                                        : const Color(0xFF8FB0C8),
+                                    fontSize: 12.5,
+                                    fontWeight: warn
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                );
+                              },
+                            ),
                       ),
                     ),
                   ],

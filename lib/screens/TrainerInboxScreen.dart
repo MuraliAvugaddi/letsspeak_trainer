@@ -7,6 +7,7 @@ import 'package:letsspeak_trainer/Api/batch_slots.dart';
 import 'package:letsspeak_trainer/screens/TeacherAlertsScreen.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
 import 'package:letsspeak_trainer/services/trainer_requests.dart';
+import 'package:letsspeak_trainer/screens/chat/stage_chat.dart'; // 💬 student chats
 
 const Color _navy = Color(0xFF155A8A);
 const Color _teal = Color(0xFF27BFC0);
@@ -22,7 +23,7 @@ const Color _orange = Color(0xFFE07A3F);
 const Color _red = Color(0xFFE85D5D);
 
 // ======================================================================
-// 📥 INBOX tab: [ 🙋 Student requests ] [ 👋 New students ]
+// 📥 INBOX tab: [ 💬 Student chats ] [ 👋 New students ]
 // ======================================================================
 class TrainerInboxScreen extends StatefulWidget {
   const TrainerInboxScreen({super.key});
@@ -127,7 +128,7 @@ class _TrainerInboxScreenState extends State<TrainerInboxScreen> {
                     decoration: BoxDecoration(color: const Color(0xFFE6EEF4), borderRadius: BorderRadius.circular(14)),
                     child: Row(
                       children: [
-                        seg(0, 'Student requests', Icons.forum_rounded, TrainerRequests.open),
+                        seg(0, 'Student chats', Icons.forum_rounded, StageChat.unreadVN),
                         const SizedBox(width: 4),
                         seg(1, 'New students', Icons.person_add_alt_1_rounded, TrainerAlerts.unread),
                       ],
@@ -139,7 +140,10 @@ class _TrainerInboxScreenState extends State<TrainerInboxScreen> {
             Expanded(
               child: IndexedStack(
                 index: tab,
-                children: const [_RequestsList(), TeacherAlertsScreen()],
+                children: const [
+                  StageChatListScreen(side: ChatSide.teacher, embedded: true), // 💬 replaces the old request list
+                  TeacherAlertsScreen(),
+                ],
               ),
             ),
           ],

@@ -6,6 +6,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:get/get.dart';
+import 'package:letsspeak_trainer/screens/chat/stage_chat.dart'; // 💬
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
 import 'package:letsspeak_trainer/services/trainer_requests.dart';
@@ -35,7 +37,9 @@ class PushService {
       );
       // app open → the live pop-up (socket) already shows it; just refresh the list
       FirebaseMessaging.onMessage.listen((m) {
-        if (m.data['type'] == 'class_request') {
+        if (m.data['type'] == 'chat') {
+          StageChat.changed(); // 💬 student wrote / manager replied
+        } else if (m.data['type'] == 'class_request') {
           TrainerRequests.load(); // 🙋 student request / reply
         } else {
           TrainerAlerts.load();
@@ -53,6 +57,17 @@ class PushService {
   }
 
   static void _openFrom(RemoteMessage m) {
+    // 💬 tapped a chat notification → open that chat
+    if (m.data['type'] == 'chat') {
+      StageChat.changed();
+      final id = '${m.data['id'] ?? ''}';
+      if (id.isNotEmpty) {
+        Future.delayed(const Duration(milliseconds: 600), () {
+          Get.to(() => StageChatScreen(id: id, side: ChatSide.teacher));
+        });
+      }
+      return;
+    }
     if (m.data['type'] == 'class_request') {
       TrainerRequests.load();
       TrainerRequests.openId.value = '${m.data['id'] ?? ''}';

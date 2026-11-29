@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:letsspeak_trainer/screens/chat/stage_chat.dart'; // 💬
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
@@ -58,6 +59,7 @@ class TrainerAlerts {
       s.on('new_student', _onNew);
       // 🙋 a student request changed (new / reply / manager solved) → reload the list
       s.on('request_update', (_) => TrainerRequests.load());
+      s.on('chat_update', (_) => StageChat.changed()); // 💬 student / manager wrote
       _socket = s;
     } catch (e) {
       debugPrint('Trainer alerts socket error: $e');
