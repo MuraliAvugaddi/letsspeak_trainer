@@ -744,7 +744,8 @@ class Call {
 
   // 🛟 join again by itself after the connection is lost
   bool _wantMic = false; // mic was on → switch it on again after rejoining
-  bool _over = false; // 🛑 really finished (ended / removed / gave up) — only then "disconnected"
+  bool _over =
+      false; // 🛑 really finished (ended / removed / gave up) — only then "disconnected"
   Timer? _lostCheck;
   DateTime? _lostAt;
   int _tries = 0;
@@ -900,7 +901,9 @@ class Call {
     }
     _status = CallStatus.disconnected;
     _emitNow();
-    return Result.failure<void>(lastError ?? Exception('Could not join the class'));
+    return Result.failure<void>(
+      lastError ?? Exception('Could not join the class'),
+    );
   }
 
   /// Token from our server → connect to LiveKit → sound + mic like before
@@ -917,13 +920,17 @@ class Call {
         dynacast: true,
         // 🎙 clear voice: echo cancel + noise cancel + auto volume (quiet voices get louder)
         //    + low-hum filter (fan / AC / traffic rumble)
-        defaultAudioCaptureOptions: const lk.AudioCaptureOptions(
+        //    🌐 laptop (Chrome): NO voice isolation / typing filter. In Chrome
+        //    "voice isolation" is an extra AI filter that holds the voice back a
+        //    little → students heard the web trainer late. Chrome's own echo +
+        //    noise cancel stay on (needed for laptop speakers).
+        defaultAudioCaptureOptions: lk.AudioCaptureOptions(
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
           highPassFilter: true,
-          voiceIsolation: true,
-          typingNoiseDetection: true,
+          voiceIsolation: !kIsWeb,
+          typingNoiseDetection: !kIsWeb,
           // ⚡ MUTE keeps the mic ready (only switched off), so after UNMUTE the
           //    very first word goes out at once. Before, the mic was restarted on
           //    every unmute (~0.5 s) → "Hii mam" reached the trainer as "Hii…".
@@ -1150,7 +1157,9 @@ class Call {
       final room = _room;
       if (_left || _over || _endedAt != null || _rejoining) return;
       if (_rejoinTimer?.isActive ?? false) return;
-      if (room != null && room.connectionState != lk.ConnectionState.disconnected) return;
+      if (room != null &&
+          room.connectionState != lk.ConnectionState.disconnected)
+        return;
       _scheduleRejoin();
     });
   }
