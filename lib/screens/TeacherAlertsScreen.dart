@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 /// 👋 NEW STUDENTS — who the admin / online manager added to your class
 ///   • grouped by day: Today / Yesterday / 12 Nov …
@@ -567,7 +568,7 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                             '${a['language'] ?? 'English'} ${_stage('${a['stage'] ?? ''}')}',
                           ),
                           if (section.isNotEmpty)
-                            _chip(Icons.groups_rounded, 'Section $section'),
+                            _chip(Icons.groups_rounded, '${StreamNames.of(section)}'),
                           if (offline)
                             _chip(Icons.apartment_rounded, 'Offline'),
                           if (period != null)

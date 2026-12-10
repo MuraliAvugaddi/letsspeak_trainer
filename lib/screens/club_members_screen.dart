@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 // =====================================================================
 // 🗣 CLUB MEMBERS — the club trainer's second tab (instead of Inbox)
@@ -247,7 +248,7 @@ class ClubMembersScreenState extends State<ClubMembersScreen> {
   String _where(Map<String, dynamic> r) {
     if ('${r['mode']}' == 'offline') return 'Offline';
     final sec = '${r['section'] ?? ''}';
-    return sec.isEmpty ? 'Online' : 'Online • Sec $sec';
+    return sec.isEmpty ? 'Online' : 'Online • ${StreamNames.of(sec)}';
   }
 
   String _date(dynamic v) {

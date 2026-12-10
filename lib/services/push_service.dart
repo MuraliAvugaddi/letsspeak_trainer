@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show EdgeInsets;
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
@@ -37,6 +38,19 @@ class PushService {
       );
       // app open → the live pop-up (socket) already shows it; just refresh the list
       FirebaseMessaging.onMessage.listen((m) {
+        // 🔔 app OPEN → Android does not show the notification itself → show it
+        //    inside the app (types that already have their own live pop-up are skipped)
+        final n = m.notification;
+        final type = '${m.data['type'] ?? ''}';
+        if (n != null && type != 'new_student' && type != 'class_assigned') {
+          Get.snackbar(
+            n.title ?? 'Let\'s Speak',
+            n.body ?? '',
+            snackPosition: SnackPosition.TOP,
+            margin: const EdgeInsets.all(12),
+            duration: const Duration(seconds: 6),
+          );
+        }
         if (m.data['type'] == 'chat') {
           StageChat.changed(); // 💬 student wrote / manager replied
         } else if (m.data['type'] == 'class_request') {

@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:letsspeak_trainer/screens/web_pdf_viewer.dart'; // 🌐 laptop: same reader as the student website
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
@@ -60,7 +62,30 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   void initState() {
     super.initState();
 
+    if (kIsWeb) return; // 🌐 laptop: WebPdfViewer loads the PDF itself
     _loadPdfFromAsset();
+  }
+
+  /// same folder rules as the phone version (stage1 → satge1 …)
+  String _assetPath() {
+    String cleanFileName = widget.fileName.trim();
+    if (cleanFileName.toLowerCase().endsWith('.pdf')) {
+      cleanFileName = cleanFileName.substring(0, cleanFileName.length - 4);
+    }
+    String folder = widget.stageFolder.trim();
+    if (!folder.toLowerCase().contains('hindi')) {
+      final cleanFolder = folder.toLowerCase().replaceAll(' ', '');
+      if (cleanFolder == 'stage1') {
+        folder = 'satge1';
+      } else if (cleanFolder == 'stage2') {
+        folder = 'satge2';
+      } else if (cleanFolder == 'stage3') {
+        folder = 'satge3';
+      } else if (cleanFolder == 'stage4') {
+        folder = 'stage4';
+      }
+    }
+    return 'assets/images/$folder/$cleanFileName.pdf';
   }
 
   // ============================================================
@@ -182,6 +207,26 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 🌐 laptop (Chrome): same reader as the student website
+    //    (header with "Page 1 of 3", − 100% + zoom, Fit)
+    if (kIsWeb) {
+      final u = widget.url ?? '';
+      return u.startsWith('http')
+          ? WebPdfViewer(
+              title: widget.fileName,
+              subtitle: widget.stageFolder,
+              load: () async {
+                final r = await http.get(Uri.parse(u)).timeout(const Duration(seconds: 60));
+                return r.statusCode == 200 ? r.bodyBytes : null;
+              },
+            )
+          : WebPdfViewer(
+              title: widget.fileName,
+              subtitle: widget.stageFolder,
+              assetPath: _assetPath(),
+            );
+    }
+
     final double width = MediaQuery.of(context).size.width;
 
     final bool isDesktop = width >= 900;

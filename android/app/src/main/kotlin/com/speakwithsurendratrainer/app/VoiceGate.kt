@@ -32,10 +32,17 @@ object VoiceGate {
     private const val TAG = "VoiceGate"
 
     // ---- tuning ----
-    private const val FLOOR_GAIN = 0.12f // not speaking → -18 dB
-    private const val ABOVE_NOISE_DB = 9.0 // speech must be ≥ 9 dB over the room noise
-    private const val BELOW_VOICE_DB = 22.0 // …and not more than 22 dB under the speaker's voice
-    private const val MIN_OPEN_DB = -58.0 // very quiet room: still need a real sound
+    // 🐞 FIX "new phone: unmute → voice comes after ~5 s / very quiet":
+    // new phones send a QUIET voice (-45…-55 dB). The gate started by expecting
+    // a loud voice (-24 dB) and forgot it only 0.5 dB per second → quiet speech
+    // was pushed down to 12 % for the first 5–10 s of every turn.
+    // Now: starts by expecting a quiet voice, follows the real voice fast and
+    // never pushes speech down below 30 %.
+    private const val FLOOR_GAIN = 0.3f // not speaking → -10 dB (was -18 dB)
+    private const val ABOVE_NOISE_DB = 7.0 // speech must be ≥ 7 dB over the room noise
+    private const val BELOW_VOICE_DB = 30.0 // …and not more than 30 dB under the speaker's voice
+    private const val MIN_OPEN_DB = -66.0 // very quiet room: still need a real sound
+    private const val START_VOICE_DB = -48.0 // expect a QUIET voice at the start
     private const val HOLD_FRAMES = 30 // keep open 300 ms after the last word sound
     private const val RELEASE = 0.93f // closes over ~0.3 s (no clicks)
 
@@ -47,7 +54,7 @@ object VoiceGate {
 
     // audio-thread state
     private var floorDb = -60.0
-    private var voiceDb = -24.0
+    private var voiceDb = START_VOICE_DB
     private var gain = 1f
     private var hold = 0
 
@@ -97,7 +104,7 @@ object VoiceGate {
 
     private fun resetState() {
         floorDb = -60.0
-        voiceDb = -24.0
+        voiceDb = START_VOICE_DB
         gain = 1f
         hold = 0
     }
@@ -123,7 +130,8 @@ object VoiceGate {
         floorDb = if (db < floorDb) floorDb + (db - floorDb) * 0.3 else floorDb + 0.03
         // speaker's voice level: rises over ~0.1 s of real speech (one bang
         // does not count), falls very slowly (~0.5 dB / s → remembered for a long time)
-        voiceDb = if (db > voiceDb) voiceDb + (db - voiceDb) * 0.1 else max(voiceDb - 0.005, floorDb + 15.0)
+        // speaker's voice: rises over ~0.1 s of speech, falls ~2 dB / s (was 0.5)
+        voiceDb = if (db > voiceDb) voiceDb + (db - voiceDb) * 0.1 else max(voiceDb - 0.02, floorDb + 12.0)
 
         val openAt = max(max(floorDb + ABOVE_NOISE_DB, voiceDb - BELOW_VOICE_DB), MIN_OPEN_DB)
         if (db > openAt) hold = HOLD_FRAMES else if (hold > 0) hold--

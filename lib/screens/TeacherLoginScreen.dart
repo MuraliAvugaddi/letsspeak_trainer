@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/screens/TeacherMainNavigation.dart';
+import 'package:letsspeak_trainer/screens/LoginOtpScreen.dart'; // 🔐 step 2: SMS code
 
 class TeacherLoginScreen extends StatefulWidget {
   const TeacherLoginScreen({super.key});
@@ -63,48 +64,33 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
       final response = await http.post(
         Uri.parse(ApiEndpoints.login),
         headers: {"Content-Type": "application/json"},
-        body: jsonEncode({"phone": phone, "password": password, "app": "trainer"}), // 👥 trainer account
+        // 👥 trainer account · 🔐 twoStep: password → SMS code → login
+        body: jsonEncode({"phone": phone, "password": password, "app": "trainer", "twoStep": true}),
       );
 
       final data = jsonDecode(response.body);
 
+      // 🔐 password is right → the server sent a code to this trainer's phone
+      if (response.statusCode == 200 && data['otpRequired'] == true) {
+        isLoading.value = false;
+        Get.to(
+          () => LoginOtpScreen(
+            loginTicket: (data['loginTicket'] ?? '').toString(),
+            sentText: (data['message'] ?? 'Code sent to your phone').toString(),
+            resendIn: int.tryParse('${data['resendIn'] ?? 60}') ?? 60,
+            onLoggedIn: _finishLogin,
+          ),
+        );
+        return;
+      }
+
       if (response.statusCode == 200) {
-        final userRole = (data['user']['role'] ?? '').toString().toLowerCase();
-
-        if (userRole == 'teacher' || userRole == 'manager') {
-          // Token is needed for every trainer API call and the live class.
-          // 🔑 Save profile + token → trainer stays logged in after the app
-          //    restarts (token is valid for 1 year). Logout clears both.
-          final box = GetStorage();
-          await box.write('token', data['token']);
-          await box.write('teacher_profile', data['user']);
-
-          Get.offAll(() => TeacherMainNavigation(teacherData: data['user']));
-
-          Get.snackbar(
-            "Welcome back 👋",
-            "Login successful",
-            backgroundColor: navy,
-            colorText: Colors.white,
-            margin: const EdgeInsets.all(14),
-            borderRadius: 12,
-            snackPosition: SnackPosition.BOTTOM,
-          );
-        } else {
-          Get.snackbar(
-            "Access Denied",
-            "This app is restricted to teachers and trainers.",
-            backgroundColor: errorRed,
-            colorText: Colors.white,
-            margin: const EdgeInsets.all(14),
-            borderRadius: 12,
-            snackPosition: SnackPosition.BOTTOM,
-          );
-        }
+        // old server without OTP login → logged in with the password only
+        await _finishLogin(Map<String, dynamic>.from(data));
       } else {
         Get.snackbar(
           "Login Failed",
-          data['message'] ?? "Invalid phone number or password",
+          (data['message'] ?? "Invalid phone number or password").toString(),
           backgroundColor: errorRed,
           colorText: Colors.white,
           margin: const EdgeInsets.all(14),
@@ -124,6 +110,44 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// ✅ Logged in (after the SMS code) → save + open the app.
+  /// 🔑 Profile + token are saved → the trainer stays logged in after the app
+  ///    restarts (token valid for 1 year) until they press Logout.
+  Future<void> _finishLogin(Map<String, dynamic> data) async {
+    final user = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'])
+        : <String, dynamic>{};
+    final userRole = (user['role'] ?? '').toString().toLowerCase();
+
+    if (userRole == 'teacher' || userRole == 'manager') {
+      final box = GetStorage();
+      await box.write('token', data['token']);
+      await box.write('teacher_profile', user);
+
+      Get.offAll(() => TeacherMainNavigation(teacherData: user));
+
+      Get.snackbar(
+        "Welcome back 👋",
+        "Login successful",
+        backgroundColor: navy,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(14),
+        borderRadius: 12,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } else {
+      Get.snackbar(
+        "Access Denied",
+        "This app is restricted to teachers and trainers.",
+        backgroundColor: errorRed,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(14),
+        borderRadius: 12,
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 

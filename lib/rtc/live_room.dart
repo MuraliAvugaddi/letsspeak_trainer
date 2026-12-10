@@ -124,12 +124,24 @@ class ClassPip {
   static bool _wired = false;
 
   static void _wire() {
-    if (_wired) return;
+    if (_wired || !_isAndroid) return;
     _wired = true;
     _Native._ch.setMethodCallHandler((c) async {
       if (c.method == 'pipChanged') inPip.value = c.arguments == true;
       // 🎤 mute / unmute button on the small window (over WhatsApp / other apps)
       if (c.method == 'pipToggleMic') await _toggleMicFromPip();
+      // ❌ app SWIPED AWAY from recent apps → leave the class properly
+      //    (before: the app kept running without a screen and the trainer still
+      //     saw the person "in class"). Android closes the app 3 s later.
+      //    (closing only the small window does NOT come here → class keeps going)
+      if (c.method == 'appClosed') {
+        for (final call in StreamVideo._active.toList()) {
+          try {
+            await call.leave();
+          } catch (_) {}
+        }
+        unawaited(_Native.keepAlive(false));
+      }
       return null;
     });
   }
@@ -224,6 +236,17 @@ class _Native {
     } catch (e) {
       debugPrint('Class background service: $e');
     }
+  }
+
+  /// 🎤 App open + mic on → the "class is running" service gets the MIC type
+  /// (Android 14+ silences the mic of a background app without it).
+  /// Android only allows this while the app is in front → called on join,
+  /// unmute and when the person comes back to the app.
+  static Future<void> micReady() async {
+    if (!_isAndroid || !_on) return;
+    try {
+      await _ch.invokeMethod('micReady');
+    } catch (_) {}
   }
 
   /// 📞 Is the phone in a call? (normal call or WhatsApp / other app call)
@@ -944,9 +967,13 @@ class Call {
     // 🎤 clean our own mic before it is sent (room noise / far voices)
     unawaited(_Native.voiceGate(true));
 
-    if (_wantMic) {
+    // 📞 joined again DURING a phone call → don't open the mic now: the call
+    //    owns the mic and ours would record silence for the rest of the class
+    //    ("after the call my voice is muted"). It starts when the call ends.
+    if (_wantMic && !_inCall) {
       try {
         await room.localParticipant?.setMicrophoneEnabled(true);
+        unawaited(_Native.micReady());
       } catch (e) {
         debugPrint('Mic start error: $e');
       }
@@ -994,6 +1021,11 @@ class Call {
     if (event is lk.ActiveSpeakersChangedEvent) _onSpeakers(event.speakers);
     // 🌐 web: Chrome blocks sound until a tap → try to start it on every new voice
     if (kIsWeb && event is lk.TrackSubscribedEvent) _webStartAudio(room);
+    if (event is lk.RoomMetadataChangedEvent && !_fewMics) {
+      // trainer gave / took the turn → heard / gated again
+      _readMetadata(room.metadata);
+      unawaited(_applyGain());
+    }
     if (event is lk.RoomReconnectingEvent) _status = CallStatus.reconnecting;
     if (event is lk.RoomReconnectedEvent) {
       _status = CallStatus.connected;
@@ -1069,11 +1101,14 @@ class Call {
         await _Native.restoreMode();
         await ClassSound._apply();
         await _applyGain();
+        // the old mic may still record silence → stop it, start a fresh one
+        await _stopMicCapture(room.localParticipant);
         if (_micBeforeCall && _wantMic) {
           try {
             await _micOn(room);
           } catch (_) {}
         }
+        unawaited(_Native.micReady());
         _micBeforeCall = false;
         _emitNow();
         debugPrint('📞 Call ended → class sound + mic back');
@@ -1191,6 +1226,7 @@ class Call {
   /// Back in the app → if the class is still rejoining, try right now
   void _onAppResume() {
     if (_left || _endedAt != null) return;
+    unawaited(_Native.micReady());
     if (_status.isReconnecting &&
         _rejoinTimer != null &&
         _rejoinTimer!.isActive &&
@@ -1281,7 +1317,7 @@ class Call {
   // practically gone (was 0.08 = -22 dB → small sounds were still heard)
   static const double _gateFloor = 0.03;
   static const Duration _gateHold = Duration(
-    milliseconds: 1500,
+    milliseconds: 2500,
   ); // keeps pauses between words
   final Set<String> _gateOpen = <String>{};
   final Map<String, Timer> _gateTimers = <String, Timer>{};
@@ -1294,6 +1330,9 @@ class Call {
     if (_alwaysHeard(p)) return ClassSound.gain;
     // 🎤 only 1–3 students have the mic ON (practice turn) → no gate at all
     if (_fewMics) return ClassSound.studentGain;
+    if (_newestMics.contains(p.identity) || _allowedIds.contains(p.identity)) {
+      return ClassSound.studentGain;
+    }
     return _gateOpen.contains(p.identity) ? ClassSound.studentGain : _gateFloor;
   }
 
@@ -1307,24 +1346,72 @@ class Call {
   static const int _gateFromMics = 4;
   bool _fewMics = true;
 
+  // ---------------------------------------------------------------------
+  // 🎤 "He speaks but nobody hears him after 5 seconds" (new phones)
+  // New Samsung / Vivo / Oppo / Pixel phones send a quieter voice (strong
+  // built-in noise filter) → LiveKit never marks them "speaking" → with 4+
+  // open mics the gate closed them after 4 s. Now these are ALWAYS heard:
+  //   • the 3 students who switched their mic on most recently
+  //   • students the trainer gave the turn to (mic lock "allowed" list)
+  // Older forgotten open mics keep the gate (no "shhhh" of 30 rooms).
+  // ---------------------------------------------------------------------
+  static const int _keepOpenMics = 3;
+  final Map<String, DateTime> _micOnAt = <String, DateTime>{};
+  Set<String> _newestMics = <String>{};
+
+  /// students the trainer allowed to speak (mic lock on, "allowed" list)
+  Set<String> get _allowedIds {
+    Map<dynamic, dynamic> c = _custom;
+    final packed = c['state'];
+    if (packed is String && packed.isNotEmpty) {
+      try {
+        final d = jsonDecode(packed);
+        if (d is Map) c = d;
+      } catch (_) {}
+    }
+    if (c['micLocked'] != true) return const <String>{};
+    final a = c['allowed'];
+    return a is List
+        ? a.map((e) => e.toString()).toSet()
+        : '${a ?? ''}'.split(',').where((e) => e.isNotEmpty).toSet();
+  }
+
   /// Count open student mics; when the answer changes → set all volumes again
   void _recountMics() {
     final room = _room;
-    var open = 0;
+    final openIds = <String>[];
     if (room != null) {
       for (final p in room.remoteParticipants.values) {
         if (_alwaysHeard(p)) continue;
         final pub = p.getTrackPublicationBySource(lk.TrackSource.microphone);
-        if (pub != null && !pub.muted) {
-          open++;
-          if (open >= _gateFromMics) break;
-        }
+        if (pub != null && !pub.muted) openIds.add(p.identity);
       }
     }
-    final few = open < _gateFromMics;
-    if (few == _fewMics) return;
-    _fewMics = few;
-    unawaited(_applyGain());
+    // remember WHEN each mic was switched on (mic off / left → forget)
+    final now = DateTime.now();
+    final openSet = openIds.toSet();
+    _micOnAt.removeWhere((id, _) => !openSet.contains(id));
+    for (final id in openIds) {
+      _micOnAt.putIfAbsent(id, () => now);
+    }
+    final newest = openIds.toList()
+      ..sort((a, b) => _micOnAt[b]!.compareTo(_micOnAt[a]!));
+    final newestSet = newest.take(_keepOpenMics).toSet();
+    final changed = <String>{
+      ...newestSet.difference(_newestMics),
+      ..._newestMics.difference(newestSet),
+    };
+    _newestMics = newestSet;
+
+    final few = openIds.length < _gateFromMics;
+    if (few != _fewMics) {
+      _fewMics = few;
+      unawaited(_applyGain());
+      return;
+    }
+    for (final id in changed) {
+      _regain(id);
+    }
   }
 
   void _onSpeakers(List<lk.Participant> speakers) {
@@ -1405,6 +1492,8 @@ class Call {
 
   void _clearGate() {
     _fewMics = true;
+    _micOnAt.clear();
+    _newestMics = <String>{};
     for (final t in _gateTimers.values) {
       t.cancel();
     }
@@ -1424,6 +1513,7 @@ class Call {
       if (room != null) {
         if (enabled) {
           await _micOn(room); // ⚡ fast: the mic is already ready
+          unawaited(_Native.micReady());
         } else {
           await room.localParticipant?.setMicrophoneEnabled(false);
         }

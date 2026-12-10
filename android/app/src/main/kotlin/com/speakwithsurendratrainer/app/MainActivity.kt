@@ -15,6 +15,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -114,6 +115,11 @@ class MainActivity : FlutterActivity() {
                     "stop" -> {
                         ClassAudioService.stop(applicationContext)
                         result.success(true)
+                    }
+                    "micReady" -> {
+                        // 🎤 app is open + mic on → the class service gets the MIC type
+                        ClassAudioService.micReady(applicationContext)
+                        result.success(ClassAudioService.micTyped)
                     }
                     "pip" -> {
                         pipWanted = call.argument<Boolean>("on") == true
@@ -243,7 +249,17 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
+    // 📺 remember when the small window was shown / closed: closing the small
+    // window removes the app's task — that must NOT end the class
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+            ClassAudioService.pipSeenAt = SystemClock.elapsedRealtime()
+        }
+        super.onStop()
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        ClassAudioService.pipSeenAt = SystemClock.elapsedRealtime()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         try {
             classChannel?.invokeMethod("pipChanged", isInPictureInPictureMode)

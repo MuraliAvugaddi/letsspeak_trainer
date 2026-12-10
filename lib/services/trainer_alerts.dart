@@ -57,6 +57,8 @@ class TrainerAlerts {
         TrainerRequests.load();
       });
       s.on('new_student', _onNew);
+      // 📋 admin assigned / changed MY class → pop-up now (app open)
+      s.on('class_assigned', _onAssigned);
       // 🙋 a student request changed (new / reply / manager solved) → reload the list
       s.on('request_update', (_) => TrainerRequests.load());
       s.on('chat_update', (_) => StageChat.changed()); // 💬 student / manager wrote
@@ -75,6 +77,22 @@ class TrainerAlerts {
     _who = '';
     items.value = const [];
     unread.value = 0;
+  }
+
+  static void _onAssigned(dynamic data) {
+    if (data is! Map) return;
+    Get.snackbar(
+      (data['title'] ?? '📋 Your class is assigned').toString(),
+      (data['body'] ?? '').toString(),
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: Colors.white,
+      colorText: const Color(0xFF16324A),
+      borderColor: const Color(0xFF27BFC0),
+      borderWidth: 1.4,
+      margin: const EdgeInsets.all(12),
+      duration: const Duration(seconds: 8),
+      icon: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFF155A8A)),
+    );
   }
 
   static void _onNew(dynamic data) {

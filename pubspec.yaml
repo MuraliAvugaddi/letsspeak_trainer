@@ -2,7 +2,7 @@ name: letsspeak_trainer
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.1+4
+version: 1.0.1+5
 
 environment:
   sdk: ^3.10.1
@@ -38,6 +38,7 @@ dependencies:
   wakelock_plus: ^1.2.8
   firebase_core_web: 3.10.0
   internet_connection_checker_plus: ^3.1.2
+  pdfx: ^2.11.1 # 📄 laptop: same PDF reader as the student website
 
 
 dev_dependencies:

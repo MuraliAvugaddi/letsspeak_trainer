@@ -10,6 +10,7 @@ import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:letsspeak_trainer/Api/batch_slots.dart';
 import 'package:letsspeak_trainer/screens/club_access_sheet.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
@@ -650,7 +651,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           ),
           const SizedBox(height: 2),
           Text(
-            '$language • $stage • Section $section',
+            '$language • $stage • ${StreamNames.of(section)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(

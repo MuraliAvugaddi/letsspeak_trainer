@@ -20,6 +20,7 @@ import 'package:letsspeak_trainer/screens/AssemblyJoinScreen.dart';
 import 'package:letsspeak_trainer/screens/BestStudentsScreen.dart';
 import 'package:letsspeak_trainer/screens/class_hands_panel.dart';
 import 'package:letsspeak_trainer/screens/club_trainer_panel.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
@@ -1657,13 +1658,13 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     final iAmHost = host == mySection;
     final text = iAmHost
         ? (merged
-            ? 'Section ${guests.join(', ')} joined your class today. Their students are moving in now.'
-            : 'Section ${guests.join(', ')} went back to their own class.')
+            ? 'Stream ${StreamNames.shortJoin(guests, ', ')} joined your class today. Their students are moving in now.'
+            : 'Stream ${StreamNames.shortJoin(guests, ', ')} went back to their own class.')
         : (merged
-            ? 'Your section is merged into Section $host today. Your students are in Section $host\'s class.'
-            : 'Unmerged — Section $mySection is your own class again. Start your class.');
+            ? 'Your stream is merged into ${StreamNames.of(host)} today. Your students are in ${StreamNames.of(host)}\'s class.'
+            : 'Unmerged — ${StreamNames.of(mySection)} is your own class again. Start your class.');
     Get.snackbar(
-      merged ? 'Section merge' : 'Section unmerged',
+      merged ? 'Stream merge' : 'Stream unmerged',
       text,
       backgroundColor: merged ? brandNavy : accentGreen,
       colorText: Colors.white,
@@ -1710,14 +1711,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   String _stageName(String v) => 'Stage ${v.replaceAll(RegExp(r'[^0-9]'), '')}';
 
   /// "B" → "Section B", "Stage 2" → "Stage 2" (Hindi stage merge)
-  String _secLabel(String v) => v.toLowerCase().startsWith('stage') ? v : 'Section $v';
+  String _secLabel(String v) => v.toLowerCase().startsWith('stage') ? v : '${StreamNames.of(v)}';
 
   /// my own class name: "Section B" (English) or "Stage 2" (Hindi)
   String get _myClassLabel {
     if (_isHindiTrainer) {
       return _stageName((widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1').toString());
     }
-    return 'Section ${(widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString().toUpperCase()}';
+    return StreamNames.of((widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString());
   }
 
   /// Section B's trainer is back → ends the merge, students go back to B
@@ -2102,7 +2103,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     }
     if (data is Map && data['merged'] == true) {
       fetchAssignedStudentsSilent(); // show the "merged" card
-      throw Exception((data['error'] ?? 'Your section is merged into another section today.').toString());
+      throw Exception((data['error'] ?? 'Your stream is merged into another stream today.').toString());
     }
     throw Exception(
       "Server could not create the class: ${data['error'] ?? res.statusCode}",
@@ -2382,7 +2383,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 Text(
                   _isClubTrainer
                       ? '$language Club • Stage ${stageName.replaceAll(RegExp(r'[^0-9]'), '')}'
-                      : '$language • $stageName • ${hasSection ? 'Section $section' : mode}',
+                      : '$language • $stageName • ${hasSection ? '${StreamNames.of(section)}' : mode}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
@@ -3367,7 +3368,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                           _statusBadge(
                             student['mergedFrom'].toString().toLowerCase().startsWith('stage')
                                 ? 'From ${student['mergedFrom']}'
-                                : 'From Sec ${student['mergedFrom']}',
+                                : 'From ${StreamNames.of(student['mergedFrom'])}',
                             const Color(0xff7A5AF8),
                           ),
                         // 🔁 admin changed this student only for some days
@@ -4358,8 +4359,8 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           ),
           Text(
             widget.section.toLowerCase() == 'club'
-                ? '${widget.language} Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')} Club • all sections'
-                : '${widget.language} • ${widget.stage.toUpperCase()}${english ? ' • Section ${widget.section.toUpperCase()}' : ''}',
+                ? '${widget.language} Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')} Club • all streams'
+                : '${widget.language} • ${widget.stage.toUpperCase()}${english ? ' • ${StreamNames.of(widget.section)}' : ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(
@@ -4564,7 +4565,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${guests.map((g) => g.toLowerCase().startsWith('stage') ? g : 'Section $g').join(', ')} merged in • $n student${n == 1 ? '' : 's'} (badge on their photo). Practice is saved in their own class.',
+              '${guests.map((g) => g.toLowerCase().startsWith('stage') ? g : '${StreamNames.of(g)}').join(', ')} merged in • $n student${n == 1 ? '' : 's'} (badge on their photo). Practice is saved in their own class.',
               style: GoogleFonts.poppins(color: const Color(0xff4A3AA8), fontSize: 10.5, fontWeight: FontWeight.w600),
             ),
           ),
@@ -5732,7 +5733,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                         // "Stage 2" → "S2" (small badge)
                         cc.mergedFrom[p.userId]!.toLowerCase().startsWith('stage')
                             ? 'S${cc.mergedFrom[p.userId]!.replaceAll(RegExp(r'[^0-9]'), '')}'
-                            : cc.mergedFrom[p.userId]!,
+                            : StreamNames.short(cc.mergedFrom[p.userId]!),
                         style: GoogleFonts.poppins(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800),
                       ),
                     ),

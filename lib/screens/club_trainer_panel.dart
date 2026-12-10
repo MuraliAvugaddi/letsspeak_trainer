@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 /// 🗣 CLUB TRAINER HOME
 ///
@@ -327,7 +328,7 @@ class _ClubTrainerPanelState extends State<ClubTrainerPanel> {
     final minutes = (r['minutes'] is num) ? (r['minutes'] as num).toInt() : 0;
     final bool now = r['inClubNow'] == true;
     final first = _time(r['firstJoinAt']);
-    final tag = mode == 'offline' ? 'Offline' : (section.isNotEmpty && section != 'NONE' ? 'Section $section' : 'Online');
+    final tag = mode == 'offline' ? 'Offline' : (section.isNotEmpty && section != 'NONE' ? '${StreamNames.of(section)}' : 'Online');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

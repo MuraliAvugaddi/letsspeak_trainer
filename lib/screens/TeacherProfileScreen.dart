@@ -6,6 +6,7 @@ import 'package:letsspeak_trainer/screens/Home_PortalScreen.dart';
 import 'package:letsspeak_trainer/screens/TeacherLoginScreen.dart';
 import 'package:letsspeak_trainer/screens/teacher_attdance.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
+import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 
 class TeacherProfileScreen extends StatelessWidget {
   final Map<String, dynamic> teacherData;
@@ -200,7 +201,7 @@ class TeacherProfileScreen extends StatelessWidget {
         _buildInfoGrid([
           _InfoData('Language', language, Icons.language_rounded, teal),
           _InfoData('Stage', stage, Icons.layers_rounded, navy),
-          _InfoData('Section', section, Icons.groups_rounded, yellow),
+          _InfoData('Stream', StreamNames.of(section).isEmpty ? section : StreamNames.of(section), Icons.groups_rounded, yellow),
           _InfoData('Mode', mode, Icons.wifi_rounded, blue),
         ]),
 
@@ -266,7 +267,7 @@ class TeacherProfileScreen extends StatelessWidget {
                       teal,
                     ),
                     _InfoData('Stage', stage, Icons.layers_rounded, navy),
-                    _InfoData('Section', section, Icons.groups_rounded, yellow),
+                    _InfoData('Stream', StreamNames.of(section).isEmpty ? section : StreamNames.of(section), Icons.groups_rounded, yellow),
                     _InfoData('Mode', mode, Icons.wifi_rounded, blue),
                   ]),
                 ],
