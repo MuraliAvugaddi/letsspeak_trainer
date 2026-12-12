@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_fonts/google_fonts.dart';
+import 'package:letsspeak_trainer/screens/tech_support.dart'; // 🛠 can't log in?
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/screens/TeacherMainNavigation.dart';
 import 'package:letsspeak_trainer/screens/LoginOtpScreen.dart'; // 🔐 step 2: SMS code
@@ -388,7 +389,19 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 6),
+            // 🛠 OTP not coming / forgot password → tech support
+            Center(
+              child: TextButton.icon(
+                onPressed: TechSupport.showSheet,
+                icon: const Icon(Icons.support_agent_rounded, size: 17),
+                label: Text(
+                  "Can't log in? Technical support",
+                  style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,

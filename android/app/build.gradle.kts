@@ -32,6 +32,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // 🔔 needed by flutter_local_notifications (same as the student app)
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -72,4 +74,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 🔔 flutter_local_notifications uses newer Java date APIs on old Android phones
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

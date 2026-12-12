@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "823434055852",
+    "project_id": "let-s-speak-cbc27",
+    "storage_bucket": "let-s-speak-cbc27.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:823434055852:android:325fe49cea9c50b72ccf09",
+        "android_client_info": {
+          "package_name": "com.speakwithsurendratrainer.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnYgiwI8kQpdQhJ3-FUrzMoHf9he6Dnx4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:823434055852:android:d7685271edfd87472ccf09",
+        "android_client_info": {
+          "package_name": "com.speakwithsurendratrainer.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnYgiwI8kQpdQhJ3-FUrzMoHf9he6Dnx4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:823434055852:android:47568933bdd73fe62ccf09",
+        "android_client_info": {
+          "package_name": "com.surendra.letsspeak"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnYgiwI8kQpdQhJ3-FUrzMoHf9he6Dnx4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

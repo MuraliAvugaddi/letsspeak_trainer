@@ -28,6 +28,7 @@ dependencies:
   firebase_core: ^4.13.0
   firebase_auth: ^6.5.7
   firebase_messaging: ^16.5.0
+  flutter_local_notifications: ^22.3.2 # 🔔 notification with sound while the app is open (same as student app)
   pinput: ^6.0.2
   socket_io_client: ^3.1.6
   flutter_pdfview: ^1.4.5

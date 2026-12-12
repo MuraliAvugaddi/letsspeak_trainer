@@ -15,6 +15,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:letsspeak_trainer/Api/batch_slots.dart';
+import 'package:letsspeak_trainer/screens/tech_support.dart'; // 🛠 tech support
 import 'package:letsspeak_trainer/screens/TeacherLoginScreen.dart';
 import 'package:letsspeak_trainer/screens/AssemblyJoinScreen.dart';
 import 'package:letsspeak_trainer/screens/BestStudentsScreen.dart';
@@ -2404,6 +2405,13 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           onPressed: () => Get.to(() => const BestStudentsScreen()),
           icon: const Icon(Icons.emoji_events_rounded),
           color: const Color(0xffE3B21B),
+        ),
+        // 🛠 student cannot join / hear? → call or WhatsApp tech support
+        IconButton(
+          tooltip: 'Technical support',
+          onPressed: TechSupport.showSheet,
+          icon: const Icon(Icons.support_agent_rounded),
+          color: const Color(0xff155A88),
         ),
         IconButton(
           tooltip: 'Refresh students',

@@ -7,6 +7,7 @@ import 'package:letsspeak_trainer/screens/TeacherLoginScreen.dart';
 import 'package:letsspeak_trainer/screens/teacher_attdance.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
 import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
+import 'package:letsspeak_trainer/screens/tech_support.dart'; // 🛠 call / WhatsApp tech support
 
 class TeacherProfileScreen extends StatelessWidget {
   final Map<String, dynamic> teacherData;
@@ -211,6 +212,14 @@ class TeacherProfileScreen extends StatelessWidget {
 
         const SizedBox(height: 24),
 
+        _buildSectionTitle('Help', 'Student or app problem? Contact us'),
+
+        const SizedBox(height: 12),
+
+        const TechSupportCard(),
+
+        const SizedBox(height: 24),
+
         _buildSectionTitle('Account', 'Manage your trainer account'),
 
         const SizedBox(height: 12),
@@ -281,6 +290,10 @@ class TeacherProfileScreen extends StatelessWidget {
               child: Column(
                 children: [
                   _buildAttendanceCard(context),
+
+                  const SizedBox(height: 18),
+
+                  const TechSupportCard(),
 
                   const SizedBox(height: 18),
 
