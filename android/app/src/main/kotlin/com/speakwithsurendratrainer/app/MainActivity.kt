@@ -89,6 +89,13 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         updatePip() // screen re-opened → small window setting again
+        // 📺 tell Flutter the REAL state. If the small window was swiped away,
+        // Android closes this screen without saying "small window closed" →
+        // the app came back stuck on the "LIVE CLASS" card. Now it is told "not small".
+        try {
+            val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+            classChannel?.invokeMethod("pipChanged", inPip)
+        } catch (_: Exception) {}
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

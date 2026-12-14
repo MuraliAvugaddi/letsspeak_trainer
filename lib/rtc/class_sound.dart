@@ -401,11 +401,18 @@ class _ClassPipViewState extends State<ClassPipView> {
       valueListenable: ClassPip.inPip,
       builder: (context, pip, _) {
         final mq = MediaQuery.of(context);
-        if (!pip && mq.size.width >= 300 && mq.size.height >= 300) {
+        // 📺 small window ONLY when the screen really is small. If the app comes
+        // back full-screen but still thinks "small window" (small window was
+        // swiped away → Android never said "closed"), show the normal app.
+        final small = pip &&
+            (mq.size.width < _fullSize.width * 0.75 ||
+                mq.size.height < _fullSize.height * 0.75 ||
+                mq.size.height < 300);
+        if (!small && mq.size.width >= 300 && mq.size.height >= 300) {
           _fullSize = mq.size;
         }
         Widget app = widget.child ?? const SizedBox.shrink();
-        if (pip) {
+        if (small) {
           app = ClipRect(
             child: OverflowBox(
               alignment: Alignment.topLeft,
@@ -424,7 +431,7 @@ class _ClassPipViewState extends State<ClassPipView> {
           fit: StackFit.expand,
           children: [
             app,
-            if (pip) const Positioned.fill(child: _PipCard()),
+            if (small) const Positioned.fill(child: _PipCard()),
           ],
         );
       },
