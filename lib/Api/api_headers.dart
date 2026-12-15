@@ -16,7 +16,7 @@ class ApiHeaders {
   }
 
   static Map<String, String> json() => {
-        'Content-Type': 'application/json',
-        ...auth(),
-      };
+    'Content-Type': 'application/json',
+    ...auth(),
+  };
 }

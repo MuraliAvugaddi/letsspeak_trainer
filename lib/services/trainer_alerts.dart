@@ -27,6 +27,10 @@ class TrainerAlerts {
   /// Changes when the trainer taps a pop-up / notification → open the tab
   static final ValueNotifier<int> openTab = ValueNotifier<int>(0);
 
+  /// 📝 Promotions changed (admin approved / said no, or I sent from another device)
+  /// → the Promotions screen reloads by itself
+  static final ValueNotifier<int> promotionsTick = ValueNotifier<int>(0);
+
   static IO.Socket? _socket;
   static String _who = '';
 
@@ -61,7 +65,15 @@ class TrainerAlerts {
       s.on('class_assigned', _onAssigned);
       // 🙋 a student request changed (new / reply / manager solved) → reload the list
       s.on('request_update', (_) => TrainerRequests.load());
-      s.on('chat_update', (_) => StageChat.changed()); // 💬 student / manager wrote
+      s.on(
+        'chat_update',
+        (_) => StageChat.changed(),
+      ); // 💬 student / manager wrote
+      s.on(
+        'promotion_update',
+        (_) => promotionsTick.value++,
+      ); // 📝 admin decided
+      s.onReconnect((_) => promotionsTick.value++); // back online → fresh list
       _socket = s;
     } catch (e) {
       debugPrint('Trainer alerts socket error: $e');
@@ -91,7 +103,10 @@ class TrainerAlerts {
       borderWidth: 1.4,
       margin: const EdgeInsets.all(12),
       duration: const Duration(seconds: 8),
-      icon: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFF155A8A)),
+      icon: const Icon(
+        Icons.assignment_turned_in_rounded,
+        color: Color(0xFF155A8A),
+      ),
     );
   }
 

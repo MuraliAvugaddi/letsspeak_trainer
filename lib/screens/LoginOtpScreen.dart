@@ -249,6 +249,11 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: wait > 0 || busy ? null : _resend,
+                      // readable on the white card (dark app theme made it almost invisible)
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xff155A88),
+                        disabledForegroundColor: const Color(0xff71859A),
+                      ),
                       child: Text(
                         wait > 0 ? 'Resend code in $wait s' : 'Resend code',
                         style: GoogleFonts.poppins(fontWeight: FontWeight.w600),

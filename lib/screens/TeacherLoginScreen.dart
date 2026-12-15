@@ -393,6 +393,8 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
             // 🛠 OTP not coming / forgot password → tech support
             Center(
               child: TextButton.icon(
+                // dark app theme made this link pale → fixed dark-blue colour
+                style: TextButton.styleFrom(foregroundColor: const Color(0xff155A88)),
                 onPressed: TechSupport.showSheet,
                 icon: const Icon(Icons.support_agent_rounded, size: 17),
                 label: Text(

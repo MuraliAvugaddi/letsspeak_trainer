@@ -19,6 +19,7 @@ import 'package:letsspeak_trainer/screens/tech_support.dart'; // 🛠 tech suppo
 import 'package:letsspeak_trainer/screens/TeacherLoginScreen.dart';
 import 'package:letsspeak_trainer/screens/AssemblyJoinScreen.dart';
 import 'package:letsspeak_trainer/screens/BestStudentsScreen.dart';
+import 'package:letsspeak_trainer/screens/TrainerPromotionsScreen.dart'; // 📝 monthly promotions
 import 'package:letsspeak_trainer/screens/class_hands_panel.dart';
 import 'package:letsspeak_trainer/screens/club_trainer_panel.dart';
 import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
@@ -2399,6 +2400,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         ],
       ),
       actions: [
+        // 📝 end of month: Promote / Stay back / Dropout / Need to talk → admin approves
+        if (!_isClubTrainer)
+          IconButton(
+            tooltip: 'Promotions',
+            onPressed: () => Get.to(() => const TrainerPromotionsScreen()),
+            icon: const Icon(Icons.upgrade_rounded),
+            color: const Color(0xff1E9E6A),
+          ),
         // 🏆 best students of the month (students only)
         IconButton(
           tooltip: 'Best students',
