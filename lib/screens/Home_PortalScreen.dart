@@ -1,3 +1,5 @@
+import 'package:letsspeak_trainer/screens/batch_roster_panel.dart'; // ⏰ who came / late / not joined
+import 'package:letsspeak_trainer/services/battery_guard.dart'; // 🔋 app closing in class
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -33,15 +35,34 @@ const double allowedRadius = 40.0;
 String? tempModeText(dynamic student) {
   if (student is! Map) return null;
   final base = (student['modeBase'] ?? '').toString();
-  final until = DateTime.tryParse((student['modeTempUntil'] ?? '').toString())?.toLocal();
+  final until = DateTime.tryParse(
+    (student['modeTempUntil'] ?? '').toString(),
+  )?.toLocal();
   if (base.isEmpty || until == null) return null;
   final mode = (student['mode'] ?? '').toString();
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final last = DateTime(until.year, until.month, until.day);
   final days = last.difference(today).inDays;
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final when = days <= 0 ? 'today only' : (days == 1 ? 'till tomorrow' : 'till ${until.day} ${months[until.month - 1]}');
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final when = days <= 0
+      ? 'today only'
+      : (days == 1
+            ? 'till tomorrow'
+            : 'till ${until.day} ${months[until.month - 1]}');
   final label = mode == 'online' ? 'Online' : 'Offline';
   return '$label $when (normally $base)';
 }
@@ -235,7 +256,8 @@ class ClassroomController {
   StreamSubscription<ClassSignal>? _signalSub;
 
   // 🔔 sound when a student joins / leaves (trainer can switch it off — remembered)
-  final RxBool joinSounds = ((GetStorage().read('join_sounds') ?? true) == true).obs;
+  final RxBool joinSounds =
+      ((GetStorage().read('join_sounds') ?? true) == true).obs;
   StreamSubscription<PeopleChange>? _peopleSub;
   final List<PeopleChange> _peopleBuf = [];
   Timer? _peopleTimer;
@@ -258,16 +280,27 @@ class ClassroomController {
     final left = _peopleBuf.where((e) => !e.joined).toList();
     _peopleBuf.clear();
     if (!joinSounds.value || call == null) return;
-    String line(List<PeopleChange> l, String verb) =>
-        l.isEmpty ? '' : (l.length == 1 ? '${l.first.name} $verb' : '${l.first.name} + ${l.length - 1} more $verb');
-    final text = [line(joined, 'joined'), line(left, 'left')].where((t) => t.isNotEmpty).join(' • ');
+    String line(List<PeopleChange> l, String verb) => l.isEmpty
+        ? ''
+        : (l.length == 1
+              ? '${l.first.name} $verb'
+              : '${l.first.name} + ${l.length - 1} more $verb');
+    final text = [
+      line(joined, 'joined'),
+      line(left, 'left'),
+    ].where((t) => t.isNotEmpty).join(' • ');
     unawaited(ClassBeep.play(joined.isNotEmpty));
     try {
       if (Get.isSnackbarOpen) Get.closeAllSnackbars();
       Get.rawSnackbar(
         message: text,
-        icon: Icon(joined.isNotEmpty ? Icons.login_rounded : Icons.logout_rounded, color: Colors.white),
-        backgroundColor: joined.isNotEmpty ? const Color(0xFF16A66A) : const Color(0xFF6B7280),
+        icon: Icon(
+          joined.isNotEmpty ? Icons.login_rounded : Icons.logout_rounded,
+          color: Colors.white,
+        ),
+        backgroundColor: joined.isNotEmpty
+            ? const Color(0xFF16A66A)
+            : const Color(0xFF6B7280),
         duration: const Duration(seconds: 2),
         snackPosition: SnackPosition.TOP,
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -277,10 +310,14 @@ class ClassroomController {
   }
 
   final Rxn<PracticeEntry> current = Rxn<PracticeEntry>();
-  final RxList<PracticeEntry> queue = <PracticeEntry>[].obs; // waiting (current not included)
-  final RxList<PracticeEntry> done = <PracticeEntry>[].obs; // practiced in this round
-  final RxSet<String> practicedToday = <String>{}.obs; // whole day, from the server
-  final RxMap<String, int> ratings = <String, int>{}.obs; // ⭐ studentId → 1..5 (today)
+  final RxList<PracticeEntry> queue =
+      <PracticeEntry>[].obs; // waiting (current not included)
+  final RxList<PracticeEntry> done =
+      <PracticeEntry>[].obs; // practiced in this round
+  final RxSet<String> practicedToday =
+      <String>{}.obs; // whole day, from the server
+  final RxMap<String, int> ratings =
+      <String, int>{}.obs; // ⭐ studentId → 1..5 (today)
   final Rxn<DateTime> currentSince = Rxn<DateTime>();
   final RxBool saving = false.obs;
 
@@ -294,8 +331,10 @@ class ClassroomController {
   // 🔀 SECTION MERGE (English) / STAGE MERGE (Hindi) — others sitting in THIS class today
   // (their attendance + practice are still saved in their own section)
   final RxList<String> guestSections = <String>[].obs; // ["B", "C"]
-  final RxMap<String, String> mergedFrom = <String, String>{}.obs; // studentId → "B"
-  final RxList<Map<String, dynamic>> guestStudents = <Map<String, dynamic>>[].obs;
+  final RxMap<String, String> mergedFrom =
+      <String, String>{}.obs; // studentId → "B"
+  final RxList<Map<String, dynamic>> guestStudents =
+      <Map<String, dynamic>>[].obs;
 
   Future<void> loadMerge() async {
     // Hindi has no sections, but the admin can merge Hindi STAGES (Stage 2 → Stage 1)
@@ -331,7 +370,10 @@ class ClassroomController {
       guestStudents.assignAll(guests);
       mergedFrom
         ..clear()
-        ..addAll({for (final g in guests) g['_id'].toString(): g['mergedFrom'].toString()});
+        ..addAll({
+          for (final g in guests)
+            g['_id'].toString(): g['mergedFrom'].toString(),
+        });
     } catch (e) {
       debugPrint("Merge info error: $e");
     }
@@ -501,7 +543,8 @@ class ClassroomController {
 
   // A student on an old app version (or a race) unmuted while locked → mute again
   void _enforce(CallState state) {
-    if (!state.status.isConnected) return; // 🛟 rejoining → list is empty for a moment
+    if (!state.status.isConnected)
+      return; // 🛟 rejoining → list is empty for a moment
     // ✋ student left the class → their hand goes down
     if (hands.isNotEmpty) {
       final here = state.callParticipants.map((p) => p.userId).toSet();
@@ -511,7 +554,8 @@ class ClassroomController {
     final now = DateTime.now();
     final offenders = <String>[];
     for (final p in state.callParticipants) {
-      if (isStaff(p) || allowed.contains(p.userId) || !p.isAudioEnabled) continue;
+      if (isStaff(p) || allowed.contains(p.userId) || !p.isAudioEnabled)
+        continue;
       final last = _lastAutoMute[p.userId];
       if (last != null && now.difference(last).inSeconds < 3) continue;
       _lastAutoMute[p.userId] = now;
@@ -539,13 +583,15 @@ class ClassroomController {
       case 'msg':
         final text = (sig.data['text'] ?? '').toString().trim();
         if (text.isEmpty) return;
-        messages.add(ClassChatMsg(
-          fromId: sig.from,
-          fromName: sig.fromName,
-          text: text.length > 1000 ? text.substring(0, 1000) : text,
-          at: DateTime.now(),
-          mine: false,
-        ));
+        messages.add(
+          ClassChatMsg(
+            fromId: sig.from,
+            fromName: sig.fromName,
+            text: text.length > 1000 ? text.substring(0, 1000) : text,
+            at: DateTime.now(),
+            mine: false,
+          ),
+        );
         if (messages.length > 300) messages.removeAt(0);
         if (!chatOpen) unreadMessages.value++;
         break;
@@ -576,24 +622,47 @@ class ClassroomController {
     if (t.isEmpty || call == null) return false;
     final ok = await call!.sendSignal({'t': 'msg', 'text': t});
     if (ok) {
-      messages.add(ClassChatMsg(fromId: teacherId, fromName: 'You', text: t, at: DateTime.now(), mine: true));
+      messages.add(
+        ClassChatMsg(
+          fromId: teacherId,
+          fromName: 'You',
+          text: t,
+          at: DateTime.now(),
+          mine: true,
+        ),
+      );
     }
     return ok;
   }
 
-  /// Reply only to one student
-  Future<bool> replyTo(String studentId, String studentName, String text) async {
+  /// Reply to a student — PUBLIC now: the whole class (and the manager in
+  /// Watch Live) sees it, starting with "@Name" so everyone knows who it is for.
+  /// (old student apps show the text as it is → "@Ravi yes, correct")
+  Future<bool> replyTo(
+    String studentId,
+    String studentName,
+    String text,
+  ) async {
     final t = text.trim();
     if (t.isEmpty || call == null) return false;
-    final ok = await call!.sendSignal({'t': 'msg', 'text': t, 'private': true}, to: [studentId]);
+    final first = studentName.trim().split(' ').first;
+    final body = first.isEmpty ? t : '@$first $t';
+    final ok = await call!.sendSignal({
+      't': 'msg',
+      'text': body,
+      'replyTo': studentId,
+      'replyName': studentName,
+    });
     if (ok) {
-      messages.add(ClassChatMsg(
-        fromId: teacherId,
-        fromName: 'You → $studentName',
-        text: t,
-        at: DateTime.now(),
-        mine: true,
-      ));
+      messages.add(
+        ClassChatMsg(
+          fromId: teacherId,
+          fromName: 'You → $studentName',
+          text: t,
+          at: DateTime.now(),
+          mine: true,
+        ),
+      );
     }
     return ok;
   }
@@ -701,7 +770,8 @@ class ClassroomController {
   void _setCurrent(PracticeEntry e) {
     current.value = e;
     currentSince.value = DateTime.now();
-    if (micLocked.value) allowed.add(e.id); // their turn → mic unlocked for them
+    if (micLocked.value)
+      allowed.add(e.id); // their turn → mic unlocked for them
   }
 
   // Their turn is over → take the mic back
@@ -738,7 +808,11 @@ class ClassroomController {
   }
 
   /// ⭐ Trainer's 1–5 rating for today's practice (+ optional quick tags)
-  Future<bool> ratePractice(PracticeEntry e, int rating, List<String> tags) async {
+  Future<bool> ratePractice(
+    PracticeEntry e,
+    int rating,
+    List<String> tags,
+  ) async {
     try {
       final res = await http
           .post(
@@ -926,7 +1000,9 @@ class GlobalAudioOverlayController {
     _overlayEntry = null;
 
     // 🫧 Bubble on the APP's main overlay → stays when the class screen closes
-    final overlayState = Get.key.currentState?.overlay ?? Overlay.maybeOf(context, rootOverlay: true);
+    final overlayState =
+        Get.key.currentState?.overlay ??
+        Overlay.maybeOf(context, rootOverlay: true);
     if (overlayState == null) return;
 
     currentCall = call;
@@ -962,7 +1038,15 @@ class FloatingTrainerPiPWidget extends StatefulWidget {
 }
 
 class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
-  Offset _position = const Offset(20, 100);
+  // 🚀 position lives in a ValueNotifier → dragging moves ONLY the pill,
+  // the pill content is not rebuilt on every finger move (that made it slow)
+  final ValueNotifier<Offset> _pos = ValueNotifier<Offset>(const Offset(20, 100));
+
+  @override
+  void dispose() {
+    _pos.dispose();
+    super.dispose();
+  }
 
   static const Color navy = Color(0xFF155A88);
   static const Color deepNavy = Color(0xFF0E466D);
@@ -989,6 +1073,29 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
     return "Someone";
   }
 
+  /// ⤢ open the full live class screen again
+  void _openFull(dynamic call, Map<String, dynamic> teacherData, List<dynamic>? students) {
+    GlobalAudioOverlayController.removeOverlay();
+    final String lang = teacherData['language']?.toString() ?? 'English';
+    final String stg = (teacherData['teacherStage'] ?? teacherData['stage'] ?? 'stage1').toString();
+    final String sec = (teacherData['teacherSection'] ?? teacherData['section'] ?? 'a').toString();
+    Get.to(
+      () => TeacherBroadcastScreen(
+        call: call,
+        language: lang,
+        stage: stg,
+        section: sec,
+        enrolledStudents: students ?? [],
+        teacherData: teacherData,
+      ),
+    );
+  }
+
+  // =====================================================================
+  // 🟢 SMALL FLOATING PILL (minimized class) — drag anywhere
+  //   [ 🎙/avatar | ● LIVE 👥 3 / who is speaking | 🎤 ]
+  //   tap the pill = open the class • tap 🎤 = mute / unmute
+  // =====================================================================
   @override
   Widget build(BuildContext context) {
     final call = GlobalAudioOverlayController.currentCall;
@@ -1000,440 +1107,166 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
       return const SizedBox.shrink();
     }
 
-    return Positioned(
-      left: _position.dx,
-      top: _position.dy,
+    const double w = 210, h = 54;
+    final size = MediaQuery.of(context).size;
+    final pad = MediaQuery.of(context).padding;
+    // keep the pill inside the screen
+    final double maxL = (size.width - w - 8) < 8 ? 8.0 : size.width - w - 8;
+    final double minT = pad.top + 8;
+    final double maxT = (size.height - h - pad.bottom - 80) < minT ? minT : size.height - h - pad.bottom - 80;
+    Offset keepIn(Offset o) => Offset(o.dx.clamp(8.0, maxL).toDouble(), o.dy.clamp(minT, maxT).toDouble());
+
+    // built ONCE per real change (speaker / mute / count) — not per drag frame
+    final Widget pill = RepaintBoundary(
       child: GestureDetector(
-        onPanUpdate: (details) {
-          setState(() {
-            _position += details.delta;
-          });
-        },
+        onPanUpdate: (d) => _pos.value = keepIn(_pos.value + d.delta),
+        onTap: () => _openFull(call, teacherData, students),
         child: Material(
           color: Colors.transparent,
-          child: Container(
-            width: 270,
-            padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: teal, width: 1.6),
-              boxShadow: [
-                BoxShadow(
-                  color: navy.withOpacity(0.22),
-                  blurRadius: 24,
-                  spreadRadius: 1,
-                  offset: const Offset(0, 10),
+          child: StreamBuilder<CallState>(
+            stream: call.state.asStream(),
+            initialData: call.state.value, // no empty flash
+            builder: (context, snapshot) {
+              final rawParticipants = (snapshot.data ?? call.state.value).callParticipants;
+              final seenIds = <String>{};
+              final participants = rawParticipants.where((p) => seenIds.add(p.userId)).toList();
+
+              final me = participants.firstWhereOrNull((p) => p.userId == teacherId);
+              final bool isMuted = me != null ? !me.isAudioEnabled : false;
+              final speaker = participants.firstWhereOrNull((p) => p.isSpeaking);
+              final bool meSpeaking = speaker != null && (speaker.isStaff || speaker.userId == teacherId);
+              final int studentCount = participants
+                  .where((p) => !p.roles.contains('admin') && p.userId != teacherId)
+                  .length;
+
+              final cc = ClassroomController.instance;
+
+              return Container(
+                width: w,
+                height: h,
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [deepNavy, navy, blue],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(h / 2),
+                  border: Border.all(color: speaker != null ? teal : Colors.white.withOpacity(.18), width: 1.5),
+                  boxShadow: [
+                    BoxShadow(color: navy.withOpacity(.30), blurRadius: 16, offset: const Offset(0, 6)),
+                  ],
                 ),
-              ],
-            ),
-            child: StreamBuilder<CallState>(
-              stream: call.state.asStream(),
-              builder: (context, snapshot) {
-                final callState = snapshot.data;
-                final rawParticipants = callState?.callParticipants ?? [];
-
-                final seenIds = <String>{};
-                final participants = rawParticipants.where((p) {
-                  if (seenIds.contains(p.userId)) return false;
-                  seenIds.add(p.userId);
-                  return true;
-                }).toList();
-
-                final localParticipant = participants.firstWhereOrNull(
-                  (p) => p.userId == teacherId,
-                );
-
-                final bool isMuted = localParticipant != null
-                    ? !localParticipant.isAudioEnabled
-                    : false;
-
-                final speakingParticipants = participants
-                    .where((p) => p.isSpeaking)
-                    .toList();
-
-                final speaker = speakingParticipants.isNotEmpty
-                    ? speakingParticipants.first
-                    : null;
-
-                final speakerName = _speakerName(speaker);
-                final int studentCount = participants
-                    .where((p) => !p.roles.contains('admin') && p.userId != teacherId)
-                    .length;
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [navy, blue],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Icon(
-                            Icons.graphic_eq_rounded,
-                            color: Colors.white,
-                            size: 17,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    // left: who is speaking (or the class icon)
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: speaker != null && !meSpeaking ? teal : Colors.white.withOpacity(.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: meSpeaking
+                          ? const TrainerLogoAvatar(radius: 18)
+                          : speaker != null
+                              ? Text(_participantInitial(_speakerName(speaker)),
+                                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))
+                              : const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 8),
+                    // middle: LIVE • count, then speaker / practice / tap hint
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF20A879),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    "LIVE STUDIO",
-                                    style: GoogleFonts.poppins(
-                                      color: teal,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: .3,
-                                    ),
-                                  ),
-                                ],
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(color: Color(0xFFFF5A5A), shape: BoxShape.circle),
                               ),
-                              const SizedBox(height: 1),
-                              Text(
-                                "Live classroom",
-                                style: GoogleFonts.poppins(
-                                  color: mutedText,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
+                              const SizedBox(width: 4),
+                              Text('LIVE',
+                                  style: GoogleFonts.poppins(
+                                      color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                              const SizedBox(width: 7),
+                              Icon(Icons.people_alt_rounded, size: 12, color: Colors.white.withOpacity(.8)),
+                              const SizedBox(width: 3),
+                              Text('$studentCount',
+                                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
                             ],
                           ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            GlobalAudioOverlayController.removeOverlay();
-                            final String lang =
-                                teacherData['language']?.toString() ??
-                                    'English';
-                            final String stg =
-                                (teacherData['teacherStage'] ??
-                                        teacherData['stage'] ??
-                                        'stage1')
-                                    .toString();
-                            final String sec =
-                                (teacherData['teacherSection'] ??
-                                        teacherData['section'] ??
-                                        'a')
-                                    .toString();
-
-                            Get.to(
-                              () => TeacherBroadcastScreen(
-                                call: call,
-                                language: lang,
-                                stage: stg,
-                                section: sec,
-                                enrolledStudents: students ?? [],
-                                teacherData: teacherData,
+                          Obx(() {
+                            final cur = cc.current.value;
+                            final String line = speaker != null
+                                ? (meSpeaking ? 'You are speaking' : _speakerName(speaker))
+                                : cur != null
+                                    ? '${cur.name} • practice'
+                                    : cc.micLocked.value
+                                        ? 'Mics locked • tap to open'
+                                        : 'Tap to open class';
+                            return Text(
+                              line,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white.withOpacity(speaker != null ? 1 : .72),
+                                fontSize: 10.5,
+                                fontWeight: speaker != null ? FontWeight.w700 : FontWeight.w500,
                               ),
                             );
-                          },
-                          child: const Padding(
-                            padding: EdgeInsets.all(4),
-                            child: Icon(
-                              Icons.open_in_full_rounded,
-                              color: navy,
-                              size: 17,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: speaker != null
-                            ? const Color(0xFFE9FBFB)
-                            : lightBlue,
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                          color: speaker != null
-                              ? teal.withOpacity(.45)
-                              : const Color(0xFFD5E4ED),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (speaker != null && (speaker.isStaff || speaker.userId == teacherId)) ...[
-                            // 🎓 trainer speaking → Let's Speak logo
-                            const TrainerLogoAvatar(radius: 17),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                speaker.userId == teacherId ? "You are speaking" : speakerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  color: textDark,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const _SpeakingBars(),
-                          ] else if (speaker != null) ...[
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: teal,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: teal.withOpacity(.25),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                _participantInitial(speakerName),
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.graphic_eq_rounded,
-                                        color: teal,
-                                        size: 14,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        "NOW SPEAKING",
-                                        style: GoogleFonts.poppins(
-                                          color: teal,
-                                          fontSize: 8.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: .4,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    speakerName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.poppins(
-                                      color: textDark,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const _SpeakingBars(),
-                          ] else ...[
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFDCEAF3),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.mic_none_rounded,
-                                color: blue,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "NO ONE SPEAKING",
-                                    style: GoogleFonts.poppins(
-                                      color: mutedText,
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: .35,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    "Waiting for audio…",
-                                    style: GoogleFonts.poppins(
-                                      color: textDark,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          }),
                         ],
                       ),
                     ),
-                    Obx(() {
-                      final cc = ClassroomController.instance;
-                      final cur = cc.current.value;
-                      final locked = cc.micLocked.value;
-                      if (cur == null && !locked) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Row(
-                          children: [
-                            Icon(
-                              cur != null
-                                  ? Icons.record_voice_over_rounded
-                                  : Icons.lock_rounded,
-                              size: 13,
-                              color: cur != null ? teal : const Color(0xFFC78B00),
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                cur != null
-                                    ? "${cur.name} practicing • ${cc.done.length}/${cc.practiceTotal}"
-                                    : "Student mics locked",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  color: textDark,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
+                    if (speaker != null) ...[
+                      const _SpeakingBars(),
+                      const SizedBox(width: 4),
+                    ],
+                    // right: my mic
+                    GestureDetector(
+                      onTap: () async {
+                        try {
+                          await call.setMicrophoneEnabled(enabled: isMuted);
+                          setState(() {});
+                        } catch (e) {
+                          debugPrint("PiP Audio Toggle Error: $e");
+                        }
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: isMuted ? red : Colors.white,
+                          shape: BoxShape.circle,
                         ),
-                      );
-                    }),
-                    const SizedBox(height: 9),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: isMuted
-                                  ? const Color(0xFFE8F2F8)
-                                  : const Color(0xFFFFF4D5),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isMuted
-                                    ? const Color(0xFFD5E4ED)
-                                    : yellow.withOpacity(.75),
-                              ),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () async {
-                                try {
-                                  await call.setMicrophoneEnabled(
-                                    enabled: isMuted,
-                                  );
-                                  setState(() {});
-                                } catch (e) {
-                                  debugPrint("PiP Audio Toggle Error: $e");
-                                }
-                              },
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    isMuted
-                                        ? Icons.mic_off_rounded
-                                        : Icons.mic_rounded,
-                                    color: isMuted ? navy : deepNavy,
-                                    size: 15,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isMuted ? "UNMUTE" : "MUTE",
-                                    style: GoogleFonts.poppins(
-                                      color: deepNavy,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        child: Icon(
+                          isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                          color: isMuted ? Colors.white : navy,
+                          size: 20,
                         ),
-                        const SizedBox(width: 7),
-                        Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: lightBlue,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.people_alt_rounded,
-                                color: navy,
-                                size: 14,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                "$studentCount",
-                                style: GoogleFonts.poppins(
-                                  color: textDark,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
+    );
+
+    return ValueListenableBuilder<Offset>(
+      valueListenable: _pos,
+      child: pill,
+      builder: (context, o, child) {
+        final p = keepIn(o);
+        return Positioned(left: p.dx, top: p.dy, child: child!);
+      },
     );
   }
 }
@@ -1480,6 +1313,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   List<dynamic> allAssignedStudents = [];
   String activeFilter = "all";
   String activeBatch = "all"; // "all" | "none" | canonical batch label
+  String _rosterSearch = ""; // 🔍 search a student by name (mobile roster)
   bool isStartingBroadcast = false;
   IO.Socket? _ioSocket;
   Timer? _pollingTimer;
@@ -1505,21 +1339,29 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     final g = _merge?['guestSections'];
     return g is List ? g.map((e) => e.toString()).toList() : const [];
   }
+
   // 🌐 offline classes online today — maybe only for some stages (empty list = all stages)
   bool get _rainOn {
     if (_rainMode?['active'] != true) return false;
     final st = _rainMode?['stages'];
     if (st is! List || st.isEmpty) return true;
-    final my = (widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1')
-        .toString()
-        .toLowerCase()
-        .replaceAll(RegExp(r'\s+'), '');
+    final my =
+        (widget.teacherData['teacherStage'] ??
+                widget.teacherData['stage'] ??
+                'stage1')
+            .toString()
+            .toLowerCase()
+            .replaceAll(RegExp(r'\s+'), '');
     return st.map((e) => e.toString().toLowerCase()).contains(my);
   }
+
   String get _rainStagesText {
     final st = _rainMode?['stages'];
-    return st is List ? st.map((e) => e.toString().replaceAll('stage', 'Stage ')).join(', ') : '';
+    return st is List
+        ? st.map((e) => e.toString().replaceAll('stage', 'Stage ')).join(', ')
+        : '';
   }
+
   bool get _assemblyOn => _assemblyMode?['active'] == true;
 
   static const Color backgroundColor = Color(0xffE8F2F8);
@@ -1580,9 +1422,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200 || !mounted) return;
       final data = jsonDecode(res.body);
-      final rain = data['rain'] is Map ? Map<String, dynamic>.from(data['rain']) : null;
-      final assembly = data['assembly'] is Map ? Map<String, dynamic>.from(data['assembly']) : null;
-      if (jsonEncode(rain) != jsonEncode(_rainMode) || jsonEncode(assembly) != jsonEncode(_assemblyMode)) {
+      final rain = data['rain'] is Map
+          ? Map<String, dynamic>.from(data['rain'])
+          : null;
+      final assembly = data['assembly'] is Map
+          ? Map<String, dynamic>.from(data['assembly'])
+          : null;
+      if (jsonEncode(rain) != jsonEncode(_rainMode) ||
+          jsonEncode(assembly) != jsonEncode(_assemblyMode)) {
         setState(() {
           _rainMode = rain;
           _assemblyMode = assembly;
@@ -1629,18 +1476,29 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       _ioSocket?.on('merge_updated', _onMergeUpdated);
       // admin switched online-day / special class → update instantly (state comes with the event)
       // 🎙 special class: Sir went live / ended it → the special class screen reacts at once
-      _ioSocket?.on('assembly_live', (_) => AssemblyJoinScreen.events.add('live'));
-      _ioSocket?.on('assembly_ended', (_) => AssemblyJoinScreen.events.add('ended'));
+      _ioSocket?.on(
+        'assembly_live',
+        (_) => AssemblyJoinScreen.events.add('live'),
+      );
+      _ioSocket?.on(
+        'assembly_ended',
+        (_) => AssemblyJoinScreen.events.add('ended'),
+      );
       _ioSocket?.on('class_mode_update', (data) {
         // special class switched OFF by the admin → close it on this phone too
         if (data is Map && data.containsKey('assembly')) {
           final a = data['assembly'];
-          if (a == null || (a is Map && a['active'] != true)) AssemblyJoinScreen.events.add('ended');
+          if (a == null || (a is Map && a['active'] != true))
+            AssemblyJoinScreen.events.add('ended');
         }
         if (data is Map && data.containsKey('rain') && mounted) {
           setState(() {
-            _rainMode = data['rain'] is Map ? Map<String, dynamic>.from(data['rain']) : null;
-            _assemblyMode = data['assembly'] is Map ? Map<String, dynamic>.from(data['assembly']) : null;
+            _rainMode = data['rain'] is Map
+                ? Map<String, dynamic>.from(data['rain'])
+                : null;
+            _assemblyMode = data['assembly'] is Map
+                ? Map<String, dynamic>.from(data['assembly'])
+                : null;
           });
         } else {
           _fetchClassMode();
@@ -1656,33 +1514,41 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       fetchAssignedStudentsSilent();
       return;
     }
-    final myStage = (widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1')
-        .toString()
-        .toLowerCase()
-        .replaceAll(RegExp(r'\s+'), '');
-    final mySection = (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '')
-        .toString()
-        .toUpperCase();
+    final myStage =
+        (widget.teacherData['teacherStage'] ??
+                widget.teacherData['stage'] ??
+                'stage1')
+            .toString()
+            .toLowerCase()
+            .replaceAll(RegExp(r'\s+'), '');
+    final mySection =
+        (widget.teacherData['teacherSection'] ??
+                widget.teacherData['section'] ??
+                '')
+            .toString()
+            .toUpperCase();
     // 🔀 Hindi stage merge: { language: Hindi, hostStage: stage1, guestStages: [stage2, ...] }
     if ((data['language'] ?? '').toString().toLowerCase() == 'hindi') {
       if (!_isHindiTrainer) return;
       final hostStage = (data['hostStage'] ?? '').toString().toLowerCase();
-      final guestStages = (data['guestStages'] is List ? data['guestStages'] as List : const [])
-          .map((e) => e.toString().toLowerCase())
-          .toList();
+      final guestStages =
+          (data['guestStages'] is List ? data['guestStages'] as List : const [])
+              .map((e) => e.toString().toLowerCase())
+              .toList();
       if (hostStage != myStage && !guestStages.contains(myStage)) return;
       fetchAssignedStudentsSilent();
-      if (ClassroomController.instance.call != null) ClassroomController.instance.loadMerge();
+      if (ClassroomController.instance.call != null)
+        ClassroomController.instance.loadMerge();
       final merged = data['action'] == 'merged';
       final iAmHost = hostStage == myStage;
       final names = guestStages.map(_stageName).join(', ');
       final text = iAmHost
           ? (merged
-              ? '$names joined your Hindi class today. Their students are moving in now.'
-              : '$names went back to their own class.')
+                ? '$names joined your Hindi class today. Their students are moving in now.'
+                : '$names went back to their own class.')
           : (merged
-              ? 'Your stage is merged into ${_stageName(hostStage)} today. Your students are in ${_stageName(hostStage)}\'s class.'
-              : 'Unmerged — ${_stageName(myStage)} is your own class again. Start your class.');
+                ? 'Your stage is merged into ${_stageName(hostStage)} today. Your students are in ${_stageName(hostStage)}\'s class.'
+                : 'Unmerged — ${_stageName(myStage)} is your own class again. Start your class.');
       Get.snackbar(
         merged ? 'Stage merge' : 'Stage unmerged',
         text,
@@ -1694,27 +1560,33 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       );
       return;
     }
-    if (_isHindiTrainer) return; // English section merge is not for Hindi trainers
+    if (_isHindiTrainer)
+      return; // English section merge is not for Hindi trainers
 
     final stage = (data['stage'] ?? '').toString().toLowerCase();
     final host = (data['hostSection'] ?? '').toString().toUpperCase();
-    final guests = (data['guestSections'] is List ? data['guestSections'] as List : const [])
-        .map((e) => e.toString().toUpperCase())
-        .toList();
-    if (stage != myStage || (host != mySection && !guests.contains(mySection))) return;
+    final guests =
+        (data['guestSections'] is List
+                ? data['guestSections'] as List
+                : const [])
+            .map((e) => e.toString().toUpperCase())
+            .toList();
+    if (stage != myStage || (host != mySection && !guests.contains(mySection)))
+      return;
 
     fetchAssignedStudentsSilent();
-    if (ClassroomController.instance.call != null) ClassroomController.instance.loadMerge();
+    if (ClassroomController.instance.call != null)
+      ClassroomController.instance.loadMerge();
 
     final merged = data['action'] == 'merged';
     final iAmHost = host == mySection;
     final text = iAmHost
         ? (merged
-            ? 'Stream ${StreamNames.shortJoin(guests, ', ')} joined your class today. Their students are moving in now.'
-            : 'Stream ${StreamNames.shortJoin(guests, ', ')} went back to their own class.')
+              ? 'Stream ${StreamNames.shortJoin(guests, ', ')} joined your class today. Their students are moving in now.'
+              : 'Stream ${StreamNames.shortJoin(guests, ', ')} went back to their own class.')
         : (merged
-            ? 'Your stream is merged into ${StreamNames.of(host)} today. Your students are in ${StreamNames.of(host)}\'s class.'
-            : 'Unmerged — ${StreamNames.of(mySection)} is your own class again. Start your class.');
+              ? 'Your stream is merged into ${StreamNames.of(host)} today. Your students are in ${StreamNames.of(host)}\'s class.'
+              : 'Unmerged — ${StreamNames.of(mySection)} is your own class again. Start your class.');
     Get.snackbar(
       merged ? 'Stream merge' : 'Stream unmerged',
       text,
@@ -1726,11 +1598,15 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     );
   }
 
-  bool get _isHindiTrainer => (widget.teacherData['language'] ?? '').toString().toLowerCase() == 'hindi';
+  bool get _isHindiTrainer =>
+      (widget.teacherData['language'] ?? '').toString().toLowerCase() ==
+      'hindi';
 
   /// 🗣 club trainer (Section = "Club"): runs the stage club instead of a section class
   bool get _isClubTrainer =>
-      (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '')
+      (widget.teacherData['teacherSection'] ??
+              widget.teacherData['section'] ??
+              '')
           .toString()
           .trim()
           .toLowerCase() ==
@@ -1748,7 +1624,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       () => TeacherBroadcastScreen(
         call: activeCall,
         language: widget.teacherData['language']?.toString() ?? 'English',
-        stage: (widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1').toString(),
+        stage:
+            (widget.teacherData['teacherStage'] ??
+                    widget.teacherData['stage'] ??
+                    'stage1')
+                .toString(),
         section: 'club',
         enrolledStudents: const [],
         teacherData: widget.teacherData,
@@ -1763,14 +1643,25 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   String _stageName(String v) => 'Stage ${v.replaceAll(RegExp(r'[^0-9]'), '')}';
 
   /// "B" → "Section B", "Stage 2" → "Stage 2" (Hindi stage merge)
-  String _secLabel(String v) => v.toLowerCase().startsWith('stage') ? v : '${StreamNames.of(v)}';
+  String _secLabel(String v) =>
+      v.toLowerCase().startsWith('stage') ? v : '${StreamNames.of(v)}';
 
   /// my own class name: "Section B" (English) or "Stage 2" (Hindi)
   String get _myClassLabel {
     if (_isHindiTrainer) {
-      return _stageName((widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1').toString());
+      return _stageName(
+        (widget.teacherData['teacherStage'] ??
+                widget.teacherData['stage'] ??
+                'stage1')
+            .toString(),
+      );
     }
-    return StreamNames.of((widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString());
+    return StreamNames.of(
+      (widget.teacherData['teacherSection'] ??
+              widget.teacherData['section'] ??
+              '')
+          .toString(),
+    );
   }
 
   /// Section B's trainer is back → ends the merge, students go back to B
@@ -1783,15 +1674,31 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Your class is merged', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: brandNavy)),
+        title: Text(
+          'Your class is merged',
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w700,
+            color: brandNavy,
+          ),
+        ),
         content: Text(
           'Your students are in $label\'s class today.\n\nYou can join that class and teach together — you can speak and help. Your own class stays closed.',
-          style: GoogleFonts.poppins(fontSize: 13, height: 1.45, color: const Color(0xff4B5E70)),
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            height: 1.45,
+            color: const Color(0xff4B5E70),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Not now'),
+          ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: brandNavy, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: brandNavy,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Get.back(result: true),
             icon: const Icon(Icons.group_add_rounded, size: 18),
             label: Text('Join $label'),
@@ -1809,21 +1716,44 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text("I'm back — unmerge?",
-            style: GoogleFonts.poppins(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 16)),
+        title: Text(
+          "I'm back — unmerge?",
+          style: GoogleFonts.poppins(
+            color: textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
+        ),
         content: Text(
           'Your students leave ${_secLabel(host ?? '')}\'s class and come back to yours. Start your live class right after.',
-          style: GoogleFonts.poppins(color: textSecondary, fontSize: 12.5, height: 1.45),
+          style: GoogleFonts.poppins(
+            color: textSecondary,
+            fontSize: 12.5,
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Get.back(result: false),
-            child: Text('Not now', style: GoogleFonts.poppins(color: textSecondary, fontWeight: FontWeight.w600)),
+            child: Text(
+              'Not now',
+              style: GoogleFonts.poppins(
+                color: textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Get.back(result: true),
-            style: ElevatedButton.styleFrom(backgroundColor: brandNavy, foregroundColor: Colors.white, elevation: 0),
-            child: Text('Unmerge', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: brandNavy,
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            child: Text(
+              'Unmerge',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -1832,9 +1762,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     setState(() => _unmerging = true);
     try {
       final res = await http.delete(
-        Uri.parse(_isHindiTrainer
-            ? "${ApiEndpoints.baseUrl}/admin/hindi-stage-merges/$id"
-            : "${ApiEndpoints.baseUrl}/admin/section-merges/$id"),
+        Uri.parse(
+          _isHindiTrainer
+              ? "${ApiEndpoints.baseUrl}/admin/hindi-stage-merges/$id"
+              : "${ApiEndpoints.baseUrl}/admin/section-merges/$id",
+        ),
         headers: ApiHeaders.auth(),
       );
       if (res.statusCode == 200) {
@@ -1844,10 +1776,22 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         try {
           msg = (jsonDecode(res.body)['message'] ?? msg).toString();
         } catch (_) {}
-        Get.snackbar('Not unmerged', msg, backgroundColor: accentRed, colorText: Colors.white, margin: const EdgeInsets.all(14));
+        Get.snackbar(
+          'Not unmerged',
+          msg,
+          backgroundColor: accentRed,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(14),
+        );
       }
     } catch (e) {
-      Get.snackbar('Connection error', '$e', backgroundColor: accentRed, colorText: Colors.white, margin: const EdgeInsets.all(14));
+      Get.snackbar(
+        'Connection error',
+        '$e',
+        backgroundColor: accentRed,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(14),
+      );
     } finally {
       if (mounted) setState(() => _unmerging = false);
     }
@@ -1895,7 +1839,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
         if (mounted) {
           setState(() {
-            _merge = data['merge'] is Map ? Map<String, dynamic>.from(data['merge']) : null;
+            _merge = data['merge'] is Map
+                ? Map<String, dynamic>.from(data['merge'])
+                : null;
             allAssignedStudents = students.where((s) {
               final role = (s['role'] ?? 'student').toString().toLowerCase();
               return role == 'student';
@@ -2008,6 +1954,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   /// join THAT class and teach together (speak + help). Their own class is not opened.
   Future<void> _startTeacherAudioBroadcast({bool joinMerged = false}) async {
     if (isStartingBroadcast) return;
+    // 🔋 Vivo / Oppo / Xiaomi: allow "no battery limits" once, so the class isn't closed
+    await BatteryGuard.check();
+    if (!mounted) return;
     setState(() => isStartingBroadcast = true);
     final String language =
         widget.teacherData['language']?.toString() ?? "English";
@@ -2025,10 +1974,10 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         : language.toLowerCase() == "hindi"
         ? "none"
         : (widget.teacherData['section'] ??
-                widget.teacherData['teacherSection'] ??
-                'A')
-            .toString()
-            .toLowerCase();
+                  widget.teacherData['teacherSection'] ??
+                  'A')
+              .toString()
+              .toLowerCase();
 
     final String teacherId =
         (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '')
@@ -2040,7 +1989,13 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       // In parallel: Stream client (usually already ready) + server creates today's class
       final results = await Future.wait<Object>([
         StreamManager.clientFor(userId: teacherId, userName: teacherName),
-        _prepareCallOnServer(language, stage, section, type: club ? 'club' : 'class', joinMerged: joinMerged),
+        _prepareCallOnServer(
+          language,
+          stage,
+          section,
+          type: club ? 'club' : 'class',
+          joinMerged: joinMerged,
+        ),
       ]);
       final client = results[0] as StreamVideo;
       final callId = results[1] as String;
@@ -2080,7 +2035,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         call: call,
         language: language,
         stage: stage,
-        section: section == 'none' ? '' : club ? 'Club' : section.toUpperCase(),
+        section: section == 'none'
+            ? ''
+            : club
+            ? 'Club'
+            : section.toUpperCase(),
         teacherId: teacherId,
       );
 
@@ -2093,7 +2052,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         ),
       );
       // joined another class (merged) → never overwrite that class's link
-      if (!club && !joinMerged) unawaited(_publishLiveLink(callId, language, stage, section));
+      if (!club && !joinMerged)
+        unawaited(_publishLiveLink(callId, language, stage, section));
 
       GlobalAudioOverlayController.removeOverlay();
 
@@ -2119,16 +2079,24 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           await _startTeacherAudioBroadcast(joinMerged: true);
         }
       } else {
-        Get.snackbar("Class merged", m.message,
-            backgroundColor: brandNavy, colorText: Colors.white, margin: const EdgeInsets.all(14), duration: const Duration(seconds: 8));
+        Get.snackbar(
+          "Class merged",
+          m.message,
+          backgroundColor: brandNavy,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(14),
+          duration: const Duration(seconds: 8),
+        );
       }
       return;
     } catch (e) {
       var msg = e.toString().replaceFirst('Exception: ', '');
-      if (RegExp(r'SocketException|Failed host lookup|ClientException|TimeoutException|Connection (reset|closed|refused)',
-              caseSensitive: false)
-          .hasMatch(msg)) {
-        msg = "Your internet is too weak right now. Please move to a better signal "
+      if (RegExp(
+        r'SocketException|Failed host lookup|ClientException|TimeoutException|Connection (reset|closed|refused)',
+        caseSensitive: false,
+      ).hasMatch(msg)) {
+        msg =
+            "Your internet is too weak right now. Please move to a better signal "
             "(or switch Wi-Fi / mobile data) and tap Start again.";
       }
       Get.snackbar(
@@ -2153,7 +2121,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     bool joinMerged = false,
   }) async {
     final teacherId =
-        (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '').toString();
+        (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '')
+            .toString();
     // 📶 weak internet: one lost request is not a failure → try 3 times
     http.Response? res;
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -2168,7 +2137,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 "stage": stage,
                 "section": section,
                 "type": type,
-                if (joinMerged) "joinMerged": true, // 👥 teach together in the merged class
+                if (joinMerged)
+                  "joinMerged": true, // 👥 teach together in the merged class
               }),
             )
             .timeout(const Duration(seconds: 25));
@@ -2201,7 +2171,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     if (data is Map && data['merged'] == true) {
       fetchAssignedStudentsSilent(); // show the "merged" card
       throw _MergedClass(
-        (data['error'] ?? 'Your class is merged into another class today.').toString(),
+        (data['error'] ?? 'Your class is merged into another class today.')
+            .toString(),
         (data['mergedInto'] ?? '').toString(),
         data['canJoinMerged'] == true,
       );
@@ -2301,7 +2272,18 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     // ⏰ Batch timing filter
     if (activeBatch != 'all') {
       filteredStudents = filteredStudents
-          .where((s) => BatchSlots.labelOf(s['batchTime']) == (activeBatch == 'none' ? '' : activeBatch))
+          .where(
+            (s) =>
+                BatchSlots.labelOf(s['batchTime']) ==
+                (activeBatch == 'none' ? '' : activeBatch),
+          )
+          .toList();
+    }
+    // 🔍 search by name
+    final q = _rosterSearch.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      filteredStudents = filteredStudents
+          .where((s) => (s['name'] ?? '').toString().toLowerCase().contains(q))
           .toList();
     }
     // Sort by batch (earliest first), students without a timing last
@@ -2309,7 +2291,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       final ba = BatchSlots.find(a['batchTime'])?.number ?? 99;
       final bb = BatchSlots.find(b['batchTime'])?.number ?? 99;
       if (ba != bb) return ba.compareTo(bb);
-      return (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString());
+      return (a['name'] ?? '').toString().compareTo(
+        (b['name'] ?? '').toString(),
+      );
     });
 
     return Scaffold(
@@ -2321,6 +2305,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         mode,
         hasSection,
       ),
+      // ☰ side menu: promotions, best students, support, refresh, logout
+      drawer: _buildSideMenu(stageName, section, language, mode, hasSection),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -2352,64 +2338,72 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                             ],
                             ClubTrainerPanel(
                               teacherData: widget.teacherData,
-                              isLive: GlobalAudioOverlayController.currentCall != null,
+                              isLive:
+                                  GlobalAudioOverlayController.currentCall !=
+                                  null,
                               isStarting: isStartingBroadcast,
                               onStartOrReturn: _clubStartOrReturn,
                             ),
                           ]
                         : [
-                      if (isDesktop)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: _buildClassArea(isOnline),
-                            ),
-                            const SizedBox(width: 18),
-                            Expanded(
-                              flex: 4,
-                              child: _buildOverviewCard(
+                            if (isDesktop)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 6,
+                                    child: _buildClassArea(isOnline),
+                                  ),
+                                  const SizedBox(width: 18),
+                                  Expanded(
+                                    flex: 4,
+                                    child: _buildOverviewCard(
+                                      totalCount,
+                                      presentCount,
+                                      absentCount,
+                                      paidCount,
+                                      unpaidCount,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else ...[
+                              _buildClassArea(isOnline),
+                              const SizedBox(height: 12),
+                              // 📊 mobile: one compact card — the numbers ARE the filters
+                              _buildMobileOverview(
                                 totalCount,
                                 presentCount,
                                 absentCount,
                                 paidCount,
                                 unpaidCount,
                               ),
-                            ),
+                            ],
+                            if (isDesktop) ...[
+                              const SizedBox(height: 22),
+                              _buildRosterHeader(filteredStudents.length),
+                              const SizedBox(height: 12),
+                              _buildFilterBar(
+                                totalCount,
+                                paidCount,
+                                unpaidCount,
+                                presentCount,
+                                absentCount,
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 18),
+                              _buildMobileRosterHeader(filteredStudents.length),
+                            ],
+                            const SizedBox(height: 10),
+                            _buildBatchBar(),
+                            const SizedBox(height: 12),
+                            if (filteredStudents.isEmpty)
+                              _buildEmptyRoster()
+                            else if (isDesktop)
+                              _buildDesktopRoster(filteredStudents)
+                            else
+                              _buildMobileRoster(filteredStudents),
                           ],
-                        )
-                      else ...[
-                        _buildClassArea(isOnline),
-                        const SizedBox(height: 16),
-                        _buildOverviewCard(
-                          totalCount,
-                          presentCount,
-                          absentCount,
-                          paidCount,
-                          unpaidCount,
-                        ),
-                      ],
-                      const SizedBox(height: 22),
-                      _buildRosterHeader(filteredStudents.length),
-                      const SizedBox(height: 12),
-                      _buildFilterBar(
-                        totalCount,
-                        paidCount,
-                        unpaidCount,
-                        presentCount,
-                        absentCount,
-                      ),
-                      const SizedBox(height: 10),
-                      _buildBatchBar(),
-                      const SizedBox(height: 16),
-                      if (filteredStudents.isEmpty)
-                        _buildEmptyRoster()
-                      else if (isDesktop)
-                        _buildDesktopRoster(filteredStudents)
-                      else
-                        _buildMobileRoster(filteredStudents),
-                    ],
                   ),
                 ),
               ),
@@ -2438,6 +2432,31 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     Get.offAll(() => const TeacherLoginScreen());
   }
 
+  String _niceStage(String stageName) {
+    final n = stageName.replaceAll(RegExp(r'[^0-9]'), '');
+    return n.isEmpty ? stageName : 'Stage $n';
+  }
+
+  String _subtitle(
+    String stageName,
+    String section,
+    String language,
+    String mode,
+    bool hasSection,
+  ) {
+    if (_isClubTrainer) return '$language Club • ${_niceStage(stageName)}';
+    final third = hasSection ? StreamNames.of(section).trim() : '';
+    final m = mode.isEmpty
+        ? ''
+        : '${mode[0].toUpperCase()}${mode.substring(1).toLowerCase()}';
+    return [
+      language,
+      _niceStage(stageName),
+      third.isNotEmpty ? third : m,
+    ].where((e) => e.trim().isNotEmpty).join(' • ');
+  }
+
+  /// ☰ clean top bar: menu button + name + stage. Everything else is in the side menu.
   PreferredSizeWidget _buildPortalAppBar(
     String stageName,
     String section,
@@ -2445,51 +2464,72 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     String mode,
     bool hasSection,
   ) {
+    final name = widget.teacherData['name']?.toString().trim() ?? '';
     return AppBar(
       elevation: 0,
-      backgroundColor: const Color(0xffF4F8FB),
-      surfaceTintColor: const Color(0xffF4F8FB),
-      titleSpacing: 16,
+      // 🔵 blue app bar — same colours as the logo
+      backgroundColor: brandNavy,
+      surfaceTintColor: Colors.transparent,
+      flexibleSpace: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xff0E466D), brandNavy, Color(0xff2C6F9F)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+      ),
+      systemOverlayStyle: SystemUiOverlayStyle.light, // white status-bar icons
+      automaticallyImplyLeading: false,
+      titleSpacing: 12,
       title: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [brandNavy, accentBlue]),
+          Builder(
+            builder: (ctx) => Material(
+              color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.school_rounded,
-              color: Colors.white,
-              size: 22,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: () => Scaffold.of(ctx).openDrawer(),
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  child: const Icon(Icons.menu_rounded, color: Colors.white, size: 23),
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),
-          Flexible(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _isClubTrainer ? 'Club Trainer' : 'Trainer Classroom',
+                  name.isEmpty
+                      ? (_isClubTrainer ? 'Club Trainer' : 'Trainer Classroom')
+                      : 'Hi, ${name.split(' ').first} 👋',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: brandNavy,
-                    fontSize: 15,
+                    color: Colors.white,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
-                  _isClubTrainer
-                      ? '$language Club • Stage ${stageName.replaceAll(RegExp(r'[^0-9]'), '')}'
-                      : '$language • $stageName • ${hasSection ? '${StreamNames.of(section)}' : mode}',
+                  _subtitle(stageName, section, language, mode, hasSection),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: const Color(0xff71859A),
-                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -2499,43 +2539,259 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         ],
       ),
       actions: [
-        // 📝 end of month: Promote / Stay back / Dropout / Need to talk → admin approves
-        if (!_isClubTrainer)
-          IconButton(
-            tooltip: 'Promotions',
-            onPressed: () => Get.to(() => const TrainerPromotionsScreen()),
-            icon: const Icon(Icons.upgrade_rounded),
-            color: const Color(0xff1E9E6A),
-          ),
-        // 🏆 best students of the month (students only)
-        IconButton(
-          tooltip: 'Best students',
-          onPressed: () => Get.to(() => const BestStudentsScreen()),
-          icon: const Icon(Icons.emoji_events_rounded),
-          color: const Color(0xffE3B21B),
-        ),
-        // 🛠 student cannot join / hear? → call or WhatsApp tech support
+        // 🛠 kept on top: needed fast when a student cannot join / hear
         IconButton(
           tooltip: 'Technical support',
           onPressed: TechSupport.showSheet,
           icon: const Icon(Icons.support_agent_rounded),
-          color: const Color(0xff155A88),
+          color: Colors.white,
         ),
-        IconButton(
-          tooltip: 'Refresh students',
-          onPressed: fetchAssignedStudentsSilent,
-          icon: const Icon(Icons.refresh_rounded),
-          color: const Color(0xff294A67),
-        ),
-        const SizedBox(width: 2),
-        IconButton(
-          tooltip: 'Logout',
-          onPressed: _logout,
-          icon: const Icon(Icons.logout_rounded),
-          color: const Color(0xffC94B4B),
-        ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
       ],
+    );
+  }
+
+  /// ☰ SIDE MENU
+  Widget _buildSideMenu(
+    String stageName,
+    String section,
+    String language,
+    String mode,
+    bool hasSection,
+  ) {
+    final name = widget.teacherData['name']?.toString().trim() ?? 'Trainer';
+    final initial = name.isEmpty ? 'T' : name[0].toUpperCase();
+
+    Widget item(
+      IconData icon,
+      Color color,
+      String title,
+      String sub,
+      VoidCallback onTap,
+    ) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              Navigator.of(context).pop(); // close the menu first
+              onTap();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: GoogleFonts.poppins(
+                            color: brandNavy,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: const Color(0xff71859A),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: brandNavy.withValues(alpha: 0.3),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Drawer(
+      width: 300,
+      backgroundColor: const Color(0xffF7FAFC),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(26),
+          bottomRight: Radius.circular(26),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 👤 who is logged in
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [brandNavy, accentBlue],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      initial,
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            _subtitle(
+                              stageName,
+                              section,
+                              language,
+                              mode,
+                              hasSection,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 4),
+                children: [
+                  if (!_isClubTrainer)
+                    item(
+                      Icons.upgrade_rounded,
+                      const Color(0xff1E9E6A),
+                      'Promotions',
+                      'Promote / stay back / dropout',
+                      () => Get.to(() => const TrainerPromotionsScreen()),
+                    ),
+                  item(
+                    Icons.emoji_events_rounded,
+                    const Color(0xffE3B21B),
+                    'Best students',
+                    'Top students of this month',
+                    () => Get.to(() => const BestStudentsScreen()),
+                  ),
+                  item(
+                    Icons.support_agent_rounded,
+                    const Color(0xff155A88),
+                    'Technical support',
+                    'Student can\'t join or hear?',
+                    TechSupport.showSheet,
+                  ),
+                  item(
+                    Icons.refresh_rounded,
+                    const Color(0xff294A67),
+                    'Refresh students',
+                    'Load the latest student list',
+                    () {
+                      fetchAssignedStudentsSilent();
+                      Get.rawSnackbar(
+                        message: 'Refreshing students…',
+                        duration: const Duration(seconds: 1),
+                        snackPosition: SnackPosition.TOP,
+                        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        borderRadius: 12,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            // 🚪 logout at the bottom, away from the other buttons (no wrong taps)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _logout();
+                },
+                icon: const Icon(Icons.logout_rounded, size: 19),
+                label: Text(
+                  'Logout',
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xffC94B4B),
+                  side: const BorderSide(color: Color(0xffF0C7C7)),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2575,7 +2831,13 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xffF3D58A)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 18, offset: const Offset(0, 6))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(.035),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2585,20 +2847,36 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: const Color(0xffFFF4D5), borderRadius: BorderRadius.circular(13)),
-                child: const Icon(Icons.merge_type_rounded, color: Color(0xffC78B00)),
+                decoration: BoxDecoration(
+                  color: const Color(0xffFFF4D5),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.merge_type_rounded,
+                  color: Color(0xffC78B00),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('$_myClassLabel is merged into ${_secLabel(host)}',
-                        style: GoogleFonts.poppins(color: brandNavy, fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      '$_myClassLabel is merged into ${_secLabel(host)}',
+                      style: GoogleFonts.poppins(
+                        color: brandNavy,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       'Your students are in ${_secLabel(host)}\'s class today. Their attendance & practice are still saved in $_myClassLabel.',
-                      style: GoogleFonts.poppins(color: const Color(0xff71859A), fontSize: 11.5, height: 1.4),
+                      style: GoogleFonts.poppins(
+                        color: const Color(0xff71859A),
+                        fontSize: 11.5,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -2611,16 +2889,29 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             width: double.infinity,
             height: 50,
             child: OutlinedButton.icon(
-              onPressed: isStartingBroadcast ? null : () => _startTeacherAudioBroadcast(joinMerged: true),
+              onPressed: isStartingBroadcast
+                  ? null
+                  : () => _startTeacherAudioBroadcast(joinMerged: true),
               icon: isStartingBroadcast
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.group_add_rounded),
-              label: Text('Join ${_secLabel(host)} class — teach together',
-                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700)),
+              label: Text(
+                'Join ${_secLabel(host)} class — teach together',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: brandNavy,
                 side: const BorderSide(color: brandNavy, width: 1.4),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -2631,15 +2922,29 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             child: ElevatedButton.icon(
               onPressed: _unmerging ? null : _unmergeMine,
               icon: _unmerging
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
                   : const Icon(Icons.call_split_rounded),
-              label: Text(_unmerging ? 'Unmerging…' : "I'm back — unmerge",
-                  style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              label: Text(
+                _unmerging ? 'Unmerging…' : "I'm back — unmerge",
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: brandNavy,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -2651,7 +2956,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   /// Other sections joined this trainer's class today
   Widget _buildHostMergeBanner() {
     final guests = _guestSections;
-    final count = allAssignedStudents.where((s) => (s['mergedFrom'] ?? '').toString().isNotEmpty).length;
+    final count = allAssignedStudents
+        .where((s) => (s['mergedFrom'] ?? '').toString().isNotEmpty)
+        .length;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -2662,13 +2969,22 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.merge_type_rounded, color: Color(0xff7A5AF8), size: 22),
+          const Icon(
+            Icons.merge_type_rounded,
+            color: Color(0xff7A5AF8),
+            size: 22,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               '${guests.map(_secLabel).join(', ')} ${guests.length > 1 ? 'are' : 'is'} merged into your class today • $count student${count == 1 ? '' : 's'}. '
               'Do their practice & rating as usual — it is saved in their own class.',
-              style: GoogleFonts.poppins(color: const Color(0xff4A3AA8), fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.4),
+              style: GoogleFonts.poppins(
+                color: const Color(0xff4A3AA8),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -2692,7 +3008,12 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           Expanded(
             child: Text(
               '${(_rainMode?['note'] ?? '').toString().isNotEmpty ? 'Reason: ${_rainMode?['note']}\n' : ''}${_rainStagesText.isNotEmpty ? 'Online today: $_rainStagesText\n' : ''}Today your offline class is ONLINE (set by admin). Start the live audio class — your offline students join from their app. Attendance is online today.',
-              style: GoogleFonts.poppins(color: brandNavy, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.4),
+              style: GoogleFonts.poppins(
+                color: brandNavy,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -2708,9 +3029,17 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)],
+        ),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: const Color(0xFFD6336C).withOpacity(.25), blurRadius: 18, offset: const Offset(0, 6))],
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD6336C).withOpacity(.25),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2720,19 +3049,34 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(13)),
-                child: const Icon(Icons.record_voice_over_rounded, color: Colors.white),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(.18),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.record_voice_over_rounded,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     Text(
                       'Today${time.isNotEmpty ? ' at $time' : ''} • all students & trainers in one class',
-                      style: GoogleFonts.poppins(color: Colors.white.withOpacity(.85), fontSize: 11.5),
+                      style: GoogleFonts.poppins(
+                        color: Colors.white.withOpacity(.85),
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
@@ -2742,26 +3086,39 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           const SizedBox(height: 10),
           Text(
             'Normal classes are paused while the special class is on. Join — your attendance is marked. You can talk when Sir opens the mics.',
-            style: GoogleFonts.poppins(color: Colors.white.withOpacity(.9), fontSize: 11, height: 1.4),
+            style: GoogleFonts.poppins(
+              color: Colors.white.withOpacity(.9),
+              fontSize: 11,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             height: 50,
             child: ElevatedButton.icon(
-              onPressed: () => Get.to(() => AssemblyJoinScreen(
-                    teacherData: widget.teacherData,
-                    title: title,
-                    startTime: time,
-                  )),
+              onPressed: () => Get.to(
+                () => AssemblyJoinScreen(
+                  teacherData: widget.teacherData,
+                  title: title,
+                  startTime: time,
+                ),
+              ),
               icon: const Icon(Icons.headphones_rounded, size: 20),
-              label: Text('Join special class',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 13)),
+              label: Text(
+                'Join special class',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: const Color(0xFF7B2FF7),
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
               ),
             ),
           ),
@@ -2773,7 +3130,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   Widget _buildLiveClassCard(bool isOnline) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -2834,12 +3191,12 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 ),
               ),
               _statusPill(
-                isOnline ? 'ONLINE MODE' : 'OFFLINE MODE',
+                isOnline ? 'ONLINE' : 'OFFLINE',
                 isOnline ? accentGreen : brandNavy,
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           Builder(
             builder: (context) {
               final bool isLiveActive =
@@ -2861,18 +3218,17 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                                       call: activeCall,
                                       language:
                                           widget.teacherData['language']
-                                                  ?.toString() ??
-                                              'English',
+                                              ?.toString() ??
+                                          'English',
                                       stage:
                                           (widget.teacherData['teacherStage'] ??
                                                   widget.teacherData['stage'] ??
                                                   'stage1')
                                               .toString(),
                                       section:
-                                          (widget.teacherData[
-                                                      'teacherSection'] ??
-                                                  widget.teacherData[
-                                                      'section'] ??
+                                          (widget.teacherData['teacherSection'] ??
+                                                  widget
+                                                      .teacherData['section'] ??
                                                   'a')
                                               .toString(),
                                       enrolledStudents: allAssignedStudents,
@@ -2955,12 +3311,18 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   static bool _cameToday(dynamic s) {
     if (s is! Map) return false;
     final a = (s['attendanceStatus'] ?? '').toString().toLowerCase();
-    return a == 'present' || a == 'late' || a == 'partial' || s['inClassNow'] == true;
+    return a == 'present' ||
+        a == 'late' ||
+        a == 'partial' ||
+        s['inClassNow'] == true;
   }
 
   static String _attendanceLabel(dynamic s) {
-    final a = (s is Map ? (s['attendanceStatus'] ?? '') : '').toString().toLowerCase();
-    if (s is Map && s['inClassNow'] == true && a != 'late' && a != 'partial') return 'In class';
+    final a = (s is Map ? (s['attendanceStatus'] ?? '') : '')
+        .toString()
+        .toLowerCase();
+    if (s is Map && s['inClassNow'] == true && a != 'late' && a != 'partial')
+      return 'In class';
     if (a == 'late') return 'Late';
     if (a == 'partial') return 'Partial';
     if (a == 'present') return 'Present';
@@ -3124,6 +3486,256 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     );
   }
 
+  // =====================================================================
+  // 📱 MOBILE: compact "Today" card. Tap a number → the list shows only those
+  // students (tap again → all). Replaces the big overview + the filter chips.
+  // =====================================================================
+  Widget _buildMobileOverview(
+    int total,
+    int present,
+    int absent,
+    int paid,
+    int unpaid,
+  ) {
+    final double pct = total == 0 ? 0 : present / total;
+
+    Widget tile(String key, String label, int value, Color color) {
+      final selected = activeFilter == key;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(
+            () => activeFilter = (selected && key != 'all') ? 'all' : key,
+          ),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? color : color.withOpacity(.07),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: selected ? color : Colors.transparent),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  '$value',
+                  style: GoogleFonts.poppins(
+                    color: selected ? Colors.white : color,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: selected
+                        ? Colors.white.withOpacity(.9)
+                        : const Color(0xff71859A),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xffD4E2EC)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(.03),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.today_rounded, size: 17, color: brandNavy),
+              const SizedBox(width: 6),
+              Text(
+                'Today',
+                style: GoogleFonts.poppins(
+                  color: brandNavy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(pct * 100).toStringAsFixed(0)}% present',
+                style: GoogleFonts.poppins(
+                  color: accentGreen,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '  •  $paid/$total paid',
+                style: GoogleFonts.poppins(
+                  color: const Color(0xff71859A),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              minHeight: 6,
+              value: pct.clamp(0.0, 1.0),
+              backgroundColor: const Color(0xffE7EEF5),
+              valueColor: AlwaysStoppedAnimation<Color>(accentGreen),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              tile('all', 'All', total, brandNavy),
+              const SizedBox(width: 7),
+              tile('present', 'Present', present, accentGreen),
+              const SizedBox(width: 7),
+              tile('absent', 'Absent', absent, accentRed),
+              const SizedBox(width: 7),
+              tile('unpaid', 'Unpaid', unpaid, const Color(0xffD5A800)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 📱 "Students" title + count + search box
+  Widget _buildMobileRosterHeader(int count) {
+    String filterName() {
+      switch (activeFilter) {
+        case 'present':
+          return 'Present';
+        case 'absent':
+          return 'Absent';
+        case 'unpaid':
+          return 'Unpaid';
+        case 'paid':
+          return 'Paid';
+        default:
+          return '';
+      }
+    }
+
+    final f = filterName();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Students',
+              style: GoogleFonts.poppins(
+                color: brandNavy,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xffEEF4F8),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$count',
+                style: GoogleFonts.poppins(
+                  color: const Color(0xff4F6680),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const Spacer(),
+            if (f.isNotEmpty)
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => activeFilter = 'all'),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: brandNavy.withOpacity(.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        f,
+                        style: GoogleFonts.poppins(
+                          color: brandNavy,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(Icons.close_rounded, size: 13, color: brandNavy),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 44,
+          child: TextField(
+            onChanged: (v) => setState(() => _rosterSearch = v),
+            textInputAction: TextInputAction.search,
+            style: GoogleFonts.poppins(fontSize: 13, color: brandNavy),
+            decoration: InputDecoration(
+              hintText: 'Search student name…',
+              hintStyle: GoogleFonts.poppins(
+                fontSize: 12.5,
+                color: const Color(0xff98A2B3),
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: Color(0xff98A2B3),
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: EdgeInsets.zero,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xffDCE7F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: brandNavy, width: 1.2),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRosterHeader(int count) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -3256,7 +3868,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     int countFor(String key) {
       if (key == 'all') return allAssignedStudents.length;
       final want = key == 'none' ? '' : key;
-      return allAssignedStudents.where((s) => BatchSlots.labelOf(s['batchTime']) == want).length;
+      return allAssignedStudents
+          .where((s) => BatchSlots.labelOf(s['batchTime']) == want)
+          .length;
     }
 
     final items = <(String, String)>[
@@ -3266,7 +3880,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     ];
 
     return SizedBox(
-      height: 40,
+      height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
@@ -3276,7 +3890,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           final label = items[index].$2;
           final count = countFor(key);
           final selected = activeBatch == key;
-          if (key == 'none' && count == 0 && !selected) return const SizedBox.shrink();
+          if (key == 'none' && count == 0 && !selected)
+            return const SizedBox.shrink();
 
           return InkWell(
             borderRadius: BorderRadius.circular(11),
@@ -3287,12 +3902,16 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
               decoration: BoxDecoration(
                 color: selected ? brandBlue : Colors.white,
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: selected ? brandBlue : const Color(0xffDCE7F0)),
+                border: Border.all(
+                  color: selected ? brandBlue : const Color(0xffDCE7F0),
+                ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    key == 'all' ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
+                    key == 'all'
+                        ? Icons.schedule_rounded
+                        : Icons.access_time_filled_rounded,
                     size: 13,
                     color: selected ? Colors.white : brandBlue,
                   ),
@@ -3307,9 +3926,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
-                      color: selected ? Colors.white.withOpacity(.18) : brandBlue.withOpacity(.09),
+                      color: selected
+                          ? Colors.white.withOpacity(.18)
+                          : brandBlue.withOpacity(.09),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -3365,7 +3989,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 const DataColumn(label: Text('TIMING')),
                 const DataColumn(label: Text('ATTENDANCE')),
                 const DataColumn(label: Text('PAYMENT')),
-                if (_isOfflineTrainer) const DataColumn(label: Text('PRACTICE ⭐')),
+                if (_isOfflineTrainer)
+                  const DataColumn(label: Text('PRACTICE ⭐')),
               ],
               rows: students.map((student) {
                 final String name =
@@ -3413,7 +4038,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                if ((student['mergedFrom'] ?? '').toString().isNotEmpty)
+                                if ((student['mergedFrom'] ?? '')
+                                    .toString()
+                                    .isNotEmpty)
                                   Text(
                                     'From ${_secLabel(student['mergedFrom'].toString())}',
                                     style: GoogleFonts.poppins(
@@ -3430,7 +4057,10 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                     ),
                     DataCell(
                       _statusBadge(
-                        BatchSlots.shortOf(student['batchTime'], fallback: 'No timing'),
+                        BatchSlots.shortOf(
+                          student['batchTime'],
+                          fallback: 'No timing',
+                        ),
                         brandBlue,
                       ),
                     ),
@@ -3467,19 +4097,43 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         final bool paid =
             (student['feeStatus'] ?? 'unpaid').toString().toLowerCase() ==
             'paid';
+        final Color att = _attendanceColor(student);
+        final String initial = name.trim().isNotEmpty
+            ? name.trim()[0].toUpperCase()
+            : 'S';
+        final String merged = (student['mergedFrom'] ?? '').toString();
+        final String? temp = tempModeText(student);
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xffDCE7F0)),
+            border: Border.all(color: const Color(0xffE3ECF3)),
           ),
           child: Row(
             children: [
-              _studentAvatar(name, radius: 22),
-              const SizedBox(width: 12),
+              // avatar colour = today's attendance (green present, orange late, red absent)
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: att.withOpacity(.12),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: att.withOpacity(.45), width: 1.5),
+                ),
+                child: Text(
+                  initial,
+                  style: GoogleFonts.poppins(
+                    color: att,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3494,42 +4148,70 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 5,
+                    const SizedBox(height: 2),
+                    Row(
                       children: [
-                        if ((student['mergedFrom'] ?? '').toString().isNotEmpty)
-                          _statusBadge(
-                            student['mergedFrom'].toString().toLowerCase().startsWith('stage')
-                                ? 'From ${student['mergedFrom']}'
-                                : 'From ${StreamNames.of(student['mergedFrom'])}',
-                            const Color(0xff7A5AF8),
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 12,
+                          color: Color(0xff98A2B3),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            BatchSlots.shortOf(
+                              student['batchTime'],
+                              fallback: 'No timing',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xff71859A),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        // 🔁 admin changed this student only for some days
-                        if (tempModeText(student) != null)
-                          _statusBadge(tempModeText(student)!, const Color(0xffE59E1B)),
-                        _statusBadge(
-                          BatchSlots.shortOf(student['batchTime'], fallback: 'No timing'),
-                          brandBlue,
-                        ),
-                        _statusBadge(
-                          _attendanceLabel(student),
-                          _attendanceColor(student),
-                        ),
-                        _statusBadge(
-                          paid ? 'Paid' : 'Unpaid',
-                          paid ? accentGreen : const Color(0xffD5A800),
                         ),
                       ],
                     ),
+                    if (merged.isNotEmpty || temp != null) ...[
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: [
+                          if (merged.isNotEmpty)
+                            _statusBadge(
+                              merged.toLowerCase().startsWith('stage')
+                                  ? 'From $merged'
+                                  : 'From ${StreamNames.of(merged)}',
+                              const Color(0xff7A5AF8),
+                            ),
+                          // 🔁 admin changed this student only for some days
+                          if (temp != null)
+                            _statusBadge(temp, const Color(0xffE59E1B)),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (_isOfflineTrainer)
-                _practiceAction(student, compact: true)
-              else
-                const Icon(Icons.chevron_right_rounded, color: Color(0xff98A2B3)),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _statusBadge(_attendanceLabel(student), att),
+                  const SizedBox(height: 4),
+                  _statusBadge(
+                    paid ? 'Paid' : 'Unpaid',
+                    paid ? accentGreen : const Color(0xffD5A800),
+                  ),
+                ],
+              ),
+              if (_isOfflineTrainer) ...[
+                const SizedBox(width: 8),
+                _practiceAction(student, compact: true),
+              ],
             ],
           ),
         );
@@ -3541,12 +4223,17 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   // ⭐ OFFLINE TRAINER: practice done + rating for each student (after class)
   // =====================================================================
   bool get _isOfflineTrainer =>
-      (widget.teacherData['mode'] ?? 'online').toString().toLowerCase() == 'offline';
-  String get _trainerLanguage => widget.teacherData['language']?.toString() ?? 'English';
-  String get _trainerStage => (widget.teacherData['teacherStage'] ?? widget.teacherData['stage'] ?? 'stage1')
-      .toString()
-      .toLowerCase()
-      .replaceAll(RegExp(r'\s+'), '');
+      (widget.teacherData['mode'] ?? 'online').toString().toLowerCase() ==
+      'offline';
+  String get _trainerLanguage =>
+      widget.teacherData['language']?.toString() ?? 'English';
+  String get _trainerStage =>
+      (widget.teacherData['teacherStage'] ??
+              widget.teacherData['stage'] ??
+              'stage1')
+          .toString()
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), '');
 
   static const List<String> _practiceTags = [
     'Fluency',
@@ -3577,10 +4264,20 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle_rounded, size: 14, color: accentGreen),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 14,
+                  color: accentGreen,
+                ),
                 const SizedBox(width: 4),
-                Text(rating > 0 ? '★$rating' : (compact ? 'Done' : 'Practiced'),
-                    style: GoogleFonts.poppins(color: accentGreen, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                Text(
+                  rating > 0 ? '★$rating' : (compact ? 'Done' : 'Practiced'),
+                  style: GoogleFonts.poppins(
+                    color: accentGreen,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
             ),
           ),
@@ -3592,13 +4289,20 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       child: OutlinedButton.icon(
         onPressed: () => _openPracticeSheet(student),
         icon: const Icon(Icons.star_border_rounded, size: 15),
-        label: Text(compact ? 'Rate' : 'Practice',
-            style: GoogleFonts.poppins(fontSize: 10.5, fontWeight: FontWeight.w700)),
+        label: Text(
+          compact ? 'Rate' : 'Practice',
+          style: GoogleFonts.poppins(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: brandNavy,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           side: BorderSide(color: brandNavy.withOpacity(.3)),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
     );
@@ -3629,14 +4333,28 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                   child: Container(
                     width: 38,
                     height: 4,
-                    decoration: BoxDecoration(color: const Color(0xffD4E2EC), borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffD4E2EC),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text('How did $name do today?',
-                    style: GoogleFonts.poppins(color: textPrimary, fontSize: 16, fontWeight: FontWeight.w800)),
-                Text('Offline class • speaking practice',
-                    style: GoogleFonts.poppins(color: textSecondary, fontSize: 11)),
+                Text(
+                  'How did $name do today?',
+                  style: GoogleFonts.poppins(
+                    color: textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'Offline class • speaking practice',
+                  style: GoogleFonts.poppins(
+                    color: textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -3644,26 +4362,43 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                     final v = i + 1;
                     return IconButton(
                       onPressed: () => setSheet(() => rating = v),
-                      icon: Icon(v <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: const Color(0xffE3B21B), size: 36),
+                      icon: Icon(
+                        v <= rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: const Color(0xffE3B21B),
+                        size: 36,
+                      ),
                     );
                   }),
                 ),
                 Center(
-                  child: Text(rating == 0 ? 'Tap the stars' : labels[rating],
-                      style: GoogleFonts.poppins(color: brandNavy, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    rating == 0 ? 'Tap the stars' : labels[rating],
+                    style: GoogleFonts.poppins(
+                      color: brandNavy,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: _practiceTags
-                      .map((t) => ChoiceChip(
-                            label: Text(t, style: GoogleFonts.poppins(fontSize: 11)),
-                            selected: tags.contains(t),
-                            selectedColor: accentGreen.withOpacity(.2),
-                            onSelected: (v) => setSheet(() => v ? tags.add(t) : tags.remove(t)),
-                          ))
+                      .map(
+                        (t) => ChoiceChip(
+                          label: Text(
+                            t,
+                            style: GoogleFonts.poppins(fontSize: 11),
+                          ),
+                          selected: tags.contains(t),
+                          selectedColor: accentGreen.withOpacity(.2),
+                          onSelected: (v) =>
+                              setSheet(() => v ? tags.add(t) : tags.remove(t)),
+                        ),
+                      )
                       .toList(),
                 ),
                 const SizedBox(height: 16),
@@ -3675,16 +4410,28 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                             ? null
                             : () async {
                                 setSheet(() => saving = true);
-                                final ok = await _saveOfflinePractice(student, 0, const {});
+                                final ok = await _saveOfflinePractice(
+                                  student,
+                                  0,
+                                  const {},
+                                );
                                 if (ok) Get.back();
                                 setSheet(() => saving = false);
                               },
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: Text('Practiced, no rating',
-                            style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w700, color: brandNavy)),
+                        child: Text(
+                          'Practiced, no rating',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: brandNavy,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -3694,7 +4441,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                             ? null
                             : () async {
                                 setSheet(() => saving = true);
-                                final ok = await _saveOfflinePractice(student, rating, tags);
+                                final ok = await _saveOfflinePractice(
+                                  student,
+                                  rating,
+                                  tags,
+                                );
                                 if (ok) Get.back();
                                 setSheet(() => saving = false);
                               },
@@ -3703,11 +4454,26 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                           backgroundColor: accentGreen,
                           foregroundColor: Colors.white,
                           elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: saving
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : Text('Save rating', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w800)),
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                'Save rating',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -3721,7 +4487,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     );
   }
 
-  Future<bool> _saveOfflinePractice(dynamic student, int rating, Set<String> tags) async {
+  Future<bool> _saveOfflinePractice(
+    dynamic student,
+    int rating,
+    Set<String> tags,
+  ) async {
     final String studentId = (student['_id'] ?? student['id'] ?? '').toString();
     try {
       final mark = await http.post(
@@ -3751,26 +4521,52 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           }),
         );
       }
-      Get.snackbar('Saved', rating > 0 ? '${student['name']} • ★$rating' : '${student['name']} marked practiced',
-          backgroundColor: accentGreen, colorText: Colors.white, snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Saved',
+        rating > 0
+            ? '${student['name']} • ★$rating'
+            : '${student['name']} marked practiced',
+        backgroundColor: accentGreen,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
       fetchAssignedStudentsSilent();
       return true;
     } catch (e) {
-      Get.snackbar('Not saved', 'Could not save practice. Try again.',
-          backgroundColor: accentRed, colorText: Colors.white, snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Not saved',
+        'Could not save practice. Try again.',
+        backgroundColor: accentRed,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return false;
     }
   }
 
   Future<void> _undoPractice(dynamic student) async {
-    final ok = await Get.dialog<bool>(AlertDialog(
-      title: Text('Undo practice?', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-      content: Text('Remove today\'s practice and rating for ${student['name']}?', style: GoogleFonts.poppins(fontSize: 13)),
-      actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Get.back(result: true), child: const Text('Undo', style: TextStyle(color: accentRed))),
-      ],
-    ));
+    final ok = await Get.dialog<bool>(
+      AlertDialog(
+        title: Text(
+          'Undo practice?',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Remove today\'s practice and rating for ${student['name']}?',
+          style: GoogleFonts.poppins(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('Undo', style: TextStyle(color: accentRed)),
+          ),
+        ],
+      ),
+    );
     if (ok != true) return;
     try {
       await http.post(
@@ -3896,7 +4692,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 // Two tabs instead of one long list:
 //   • Practice  → who is speaking now, "Mark practiced", who is next, who is done
 //   • Students  → compact grid (30 students fit on ~1.5 screens) + search/filters
-// Bottom bar: Mute me • Mute all / Unlock all • Practice • Minimize • End
+// Bottom bar: Mute me • Mute all / Unlock all • Practice • End  (⌄ on top = minimize)
 // =========================================================================
 class TeacherBroadcastScreen extends StatefulWidget {
   final Call call;
@@ -3926,7 +4722,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
   final ClassroomController cc = ClassroomController.instance;
   final TextEditingController _searchCtrl = TextEditingController();
 
-  int tab = 0; // 0 = Practice, 1 = Students
+  int tab = 0; // 0 = Practice, 1 = Students, 2 = ⏰ Attendance (by timing)
   String search = '';
   String studentFilter = 'all'; // all | speaking | mic | practiced | pending
   bool _leaving = false;
@@ -4010,13 +4806,16 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
 
   Map<String, dynamic>? _enrolled(CallParticipantState p) {
     final name = _nameOf(p).toLowerCase();
-    final match = widget.enrolledStudents.firstWhereOrNull(
+    final match =
+        widget.enrolledStudents.firstWhereOrNull(
           (s) =>
               s['_id']?.toString() == p.userId ||
               s['name']?.toString().toLowerCase().trim() == name,
         ) ??
         // 🔀 merged-in students (Section B in Section A's class today)
-        cc.guestStudents.firstWhereOrNull((s) => s['_id']?.toString() == p.userId);
+        cc.guestStudents.firstWhereOrNull(
+          (s) => s['_id']?.toString() == p.userId,
+        );
     return match is Map<String, dynamic> ? match : null;
   }
 
@@ -4041,7 +4840,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           backgroundColor: color,
           duration: const Duration(milliseconds: 2200),
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           content: Row(
             children: [
               if (icon != null) ...[
@@ -4099,7 +4900,14 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       if (st.endedAt != null || st.status.isDisconnected) return;
       final ctx = Get.overlayContext ?? Get.context;
       if (ctx == null) return;
-      GlobalAudioOverlayController.showOverlay(ctx, call, id, "Live Studio", data, students);
+      GlobalAudioOverlayController.showOverlay(
+        ctx,
+        call,
+        id,
+        "Live Studio",
+        data,
+        students,
+      );
     });
   }
 
@@ -4142,7 +4950,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
     }
     final next = cc.current.value;
     _toast(
-      next != null ? '$name practiced ✓  Now: ${next.name}' : '$name practiced ✓',
+      next != null
+          ? '$name practiced ✓  Now: ${next.name}'
+          : '$name practiced ✓',
       color: green,
       icon: Icons.check_circle_rounded,
     );
@@ -4154,7 +4964,14 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
   void _askRating(PracticeEntry e) {
     int stars = cc.ratings[e.id] ?? 0;
     final Set<String> picked = <String>{};
-    const tags = ['Fluency', 'Pronunciation', 'Grammar', 'Vocabulary', 'Confidence', 'Needs practice'];
+    const tags = [
+      'Fluency',
+      'Pronunciation',
+      'Grammar',
+      'Vocabulary',
+      'Confidence',
+      'Needs practice',
+    ];
     const labels = ['', 'Needs work', 'Fair', 'Good', 'Very good', 'Excellent'];
     bool saving = false;
 
@@ -4193,7 +5010,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   const SizedBox(height: 2),
                   Text(
                     'Rate today\'s speaking practice',
-                    style: GoogleFonts.poppins(color: textSecondary, fontSize: 11),
+                    style: GoogleFonts.poppins(
+                      color: textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -4275,12 +5095,20 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                               ? null
                               : () async {
                                   setSheet(() => saving = true);
-                                  final ok = await cc.ratePractice(e, stars, picked.toList());
+                                  final ok = await cc.ratePractice(
+                                    e,
+                                    stars,
+                                    picked.toList(),
+                                  );
                                   if (Get.isBottomSheetOpen == true) Get.back();
                                   _toast(
-                                    ok ? '${e.name}: ${'★' * stars} saved' : 'Rating not saved — check internet',
+                                    ok
+                                        ? '${e.name}: ${'★' * stars} saved'
+                                        : 'Rating not saved — check internet',
                                     color: ok ? green : red,
-                                    icon: ok ? Icons.star_rounded : Icons.wifi_off_rounded,
+                                    icon: ok
+                                        ? Icons.star_rounded
+                                        : Icons.wifi_off_rounded,
                                   );
                                 },
                           style: ElevatedButton.styleFrom(
@@ -4295,7 +5123,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                           ),
                           child: Text(
                             saving ? 'Saving…' : 'Save rating',
-                            style: GoogleFonts.poppins(fontWeight: FontWeight.w800),
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -4368,7 +5198,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
 
   Future<void> _deleteLiveLink() async {
     try {
-      final request = http.Request("DELETE", Uri.parse(ApiEndpoints.deleteLiveLink));
+      final request = http.Request(
+        "DELETE",
+        Uri.parse(ApiEndpoints.deleteLiveLink),
+      );
       request.headers.addAll(ApiHeaders.json());
       request.body = jsonEncode({
         "language": widget.language,
@@ -4437,7 +5270,6 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                           const Color(0xFFC4320A),
                         ),
                       Obx(() => _mergeBar()),
-                      Obx(() => _micLockBar()),
                       ClassHandsBar(cc: cc), // ✋ raised hands
                       _tabBar(students.length),
                       Expanded(
@@ -4448,13 +5280,27 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                   key: const ValueKey('practice'),
                                   child: _practiceTab(students),
                                 )
-                              : KeyedSubtree(
+                              : tab == 1
+                              ? KeyedSubtree(
                                   key: const ValueKey('students'),
                                   child: _studentsTab(students),
+                                )
+                              // ⏰ this timing: on time / late / not joined / other batch + 💬
+                              : KeyedSubtree(
+                                  key: const ValueKey('attendance'),
+                                  child: BatchRosterPanel(
+                                    language: widget.language,
+                                    stage: widget.stage,
+                                    section: widget.section,
+                                    mode: (widget.teacherData['mode'] ?? 'online').toString().toLowerCase(),
+                                    inClassNow: students.map((p) => p.userId).toSet(),
+                                  ),
                                 ),
                         ),
                       ),
-                      _controlBar(me, students),
+                      // ⌨️ keyboard open (searching a student) → hide the bottom buttons
+                      if (MediaQuery.of(context).viewInsets.bottom == 0)
+                        _controlBar(me, students),
                     ],
                   ),
                 ),
@@ -4485,7 +5331,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.section.toLowerCase() == 'club' ? 'Speaking Club' : 'Live Classroom',
+            widget.section.toLowerCase() == 'club'
+                ? 'Speaking Club'
+                : 'Live Classroom',
             style: GoogleFonts.poppins(
               color: Colors.white,
               fontSize: 15,
@@ -4495,7 +5343,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           Text(
             widget.section.toLowerCase() == 'club'
                 ? '${widget.language} Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')} Club • all streams'
-                : '${widget.language} • ${widget.stage.toUpperCase()}${english ? ' • ${StreamNames.of(widget.section)}' : ''}',
+                : '${widget.language} • Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')}${english && StreamNames.of(widget.section).trim().isNotEmpty ? ' • ${StreamNames.of(widget.section)}' : ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(
@@ -4506,54 +5354,98 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           ),
         ],
       ),
+      // only 3 buttons on top: 💬 chat • 🔊 sound • ⋮ more (the rest is inside ⋮)
       actions: [
-        JoinSoundAction(cc: cc), // 🔔 sound when a student joins / leaves
         ClassChatAction(cc: cc), // 💬 student questions
-        Obx(() {
-          final n = cc.otherBatch.length;
-          return IconButton(
-            tooltip: 'Joined from another batch',
-            onPressed: _openOtherBatchSheet,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.swap_horiz_rounded, size: 23),
-                if (n > 0)
-                  Positioned(
-                    right: -6,
-                    top: -5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: yellow,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$n',
-                        style: GoogleFonts.poppins(
-                          color: deepNavy,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }),
         // 🔊 Speaker / Phone (ear) / Bluetooth / Headphones + volume
         const ClassSoundButton(color: Colors.white, size: 21),
-        IconButton(
-          tooltip: 'Refresh',
-          onPressed: () {
+        _moreMenu(),
+        const SizedBox(width: 2),
+      ],
+    );
+  }
+
+  /// ⋮ MORE: join/leave sound • joined from another batch • refresh
+  Widget _moreMenu() {
+    return Obx(() {
+      final int n = cc.otherBatch.length;
+      final bool soundOn = cc.joinSounds.value;
+      return PopupMenuButton<String>(
+        tooltip: 'More',
+        color: Colors.white, // always white (dark-mode phones showed a black menu)
+        surfaceTintColor: Colors.white,
+        elevation: 8,
+        offset: const Offset(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(Icons.more_vert_rounded, color: Colors.white, size: 24),
+            if (n > 0) // 🟡 someone from another batch is here
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: yellow,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: navy, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        onSelected: (v) {
+          if (v == 'sound') {
+            cc.toggleJoinSounds();
+            _toast(cc.joinSounds.value
+                ? '🔔 Beep when a student joins or leaves'
+                : '🔕 No beep when students join or leave');
+          } else if (v == 'other') {
+            _openOtherBatchSheet();
+          } else if (v == 'refresh') {
             cc.loadPracticedToday();
             cc.loadOtherBatch();
-          },
-          icon: const Icon(Icons.sync_rounded, size: 21),
-        ),
-        const SizedBox(width: 4),
-      ],
+            _toast('Refreshed');
+          }
+        },
+        itemBuilder: (_) => [
+          _menuItem('sound', soundOn ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+              'Join / leave beep', soundOn ? 'On' : 'Off', soundOn ? teal : textSecondary),
+          _menuItem('other', Icons.swap_horiz_rounded, 'From another batch', n > 0 ? '$n' : '', amber),
+          _menuItem('refresh', Icons.sync_rounded, 'Refresh', '', navy),
+        ],
+      );
+    });
+  }
+
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String title, String trailing, Color color) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                style: GoogleFonts.poppins(color: textDark, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+          if (trailing.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(8)),
+              child: Text(trailing,
+                  style: GoogleFonts.poppins(color: color, fontSize: 10.5, fontWeight: FontWeight.w700)),
+            ),
+        ],
+      ),
     );
   }
 
@@ -4576,7 +5468,12 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.poppins(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.3),
+              style: GoogleFonts.poppins(
+                color: color,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
             ),
           ),
         ],
@@ -4637,14 +5534,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
             child: Align(
               alignment: Alignment.centerRight,
               child: speaker == null
-                  ? Text(
-                      'Quiet',
-                      style: GoogleFonts.poppins(
-                        color: textSecondary,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    )
+                  ? Obx(() => _micChip())
                   : Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -4657,11 +5547,17 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.graphic_eq_rounded, size: 13, color: teal),
+                          const Icon(
+                            Icons.graphic_eq_rounded,
+                            size: 13,
+                            color: teal,
+                          ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              speaker.userId == teacherId ? 'You' : _nameOf(speaker),
+                              speaker.userId == teacherId
+                                  ? 'You'
+                                  : _nameOf(speaker),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
@@ -4677,6 +5573,37 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 🎤 student mics: open / locked (tap = same as "Mute all" / "Unlock all")
+  Widget _micChip() {
+    final bool locked = cc.micLocked.value;
+    final int allowed = cc.allowed.length;
+    final Color c = locked ? amber : teal;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: _toggleLock,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: c.withOpacity(.12), borderRadius: BorderRadius.circular(20)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(locked ? Icons.lock_rounded : Icons.mic_rounded, size: 13, color: c),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                locked ? (allowed > 0 ? 'Locked • $allowed talk' : 'Mics locked') : 'Mics open',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(color: locked ? const Color(0xFF8A6A00) : deepNavy, fontSize: 10.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4697,99 +5624,19 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.merge_type_rounded, size: 16, color: Color(0xff7A5AF8)),
+          const Icon(
+            Icons.merge_type_rounded,
+            size: 16,
+            color: Color(0xff7A5AF8),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               '${guests.map((g) => g.toLowerCase().startsWith('stage') ? g : '${StreamNames.of(g)}').join(', ')} merged in • $n student${n == 1 ? '' : 's'} (badge on their photo). Practice is saved in their own class.',
-              style: GoogleFonts.poppins(color: const Color(0xff4A3AA8), fontSize: 10.5, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _micLockBar() {
-    final bool locked = cc.micLocked.value;
-    final int allowedCount = cc.allowed.length;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: locked ? const Color(0xFFFFF7DD) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: locked ? const Color(0xFFF1D57A) : border,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: locked ? amber.withOpacity(.15) : teal.withOpacity(.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              locked ? Icons.lock_rounded : Icons.mic_rounded,
-              color: locked ? amber : teal,
-              size: 19,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  locked ? 'Student mics locked' : 'Student mics open',
-                  style: GoogleFonts.poppins(
-                    color: textDark,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  locked
-                      ? (allowedCount > 0
-                          ? '$allowedCount allowed to speak • others can’t unmute'
-                          : 'Nobody can unmute until you allow them')
-                      : 'Students can unmute themselves',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    color: textSecondary,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
-            onPressed: _toggleLock,
-            icon: Icon(
-              locked ? Icons.lock_open_rounded : Icons.mic_off_rounded,
-              size: 16,
-            ),
-            label: Text(
-              locked ? 'Unlock all' : 'Mute all',
               style: GoogleFonts.poppins(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: locked ? green : deepNavy,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              minimumSize: const Size(0, 38),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
+                color: const Color(0xff4A3AA8),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -4833,6 +5680,15 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                 _tabCount('$studentCount', tab == 1),
               ),
             ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: _tab(
+                2,
+                Icons.fact_check_rounded,
+                'Attendance',
+                const SizedBox.shrink(),
+              ),
+            ),
           ],
         ),
       ),
@@ -4854,17 +5710,28 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 16, color: selected ? Colors.white : textSecondary),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                color: selected ? Colors.white : textDark,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+            // 3 tabs on a small phone → no icon, so the words fit
+            if (MediaQuery.of(context).size.width >= 420) ...[
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? Colors.white : textSecondary,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  color: selected ? Colors.white : textDark,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             badge,
           ],
         ),
@@ -4942,7 +5809,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
     });
   }
 
-  Widget _practiceEmpty(List<CallParticipantState> students, int practicedToday) {
+  Widget _practiceEmpty(
+    List<CallParticipantState> students,
+    int practicedToday,
+  ) {
     final notDone = students
         .where((p) => !cc.practicedToday.contains(p.userId))
         .toList();
@@ -4952,65 +5822,56 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: border),
           ),
           child: Column(
             children: [
-              Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  color: teal.withOpacity(.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.record_voice_over_rounded,
-                  color: teal,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Speaking practice',
-                style: GoogleFonts.poppins(
-                  color: textDark,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Pick students and call them one by one. When a student finishes, tap “Mark practiced” and the next one is called automatically.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  color: textSecondary,
-                  fontSize: 11.5,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 16),
               Row(
                 children: [
-                  _step('1', 'Pick'),
-                  _stepLine(),
-                  _step('2', 'Listen'),
-                  _stepLine(),
-                  _step('3', 'Mark'),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: teal.withOpacity(.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.record_voice_over_rounded, color: teal, size: 23),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Speaking practice',
+                          style: GoogleFonts.poppins(color: textDark, fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Call students one by one to speak.',
+                          style: GoogleFonts.poppins(color: textSecondary, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton.icon(
-                  onPressed: students.isEmpty ? null : () => _openPicker(students),
+                  onPressed: students.isEmpty
+                      ? null
+                      : () => _openPicker(students),
                   icon: const Icon(Icons.playlist_add_rounded, size: 20),
                   label: Text(
-                    students.isEmpty ? 'Waiting for students…' : 'Pick students',
+                    students.isEmpty
+                        ? 'Waiting for students…'
+                        : 'Pick students',
                     style: GoogleFonts.poppins(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -5033,9 +5894,15 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                 TextButton.icon(
                   onPressed: () {
                     cc.addToQueue(notDone.map(_entry).toList());
-                    _toast('${notDone.length} students added to the practice line');
+                    _toast(
+                      '${notDone.length} students added to the practice line',
+                    );
                   },
-                  icon: const Icon(Icons.group_add_rounded, size: 18, color: navy),
+                  icon: const Icon(
+                    Icons.group_add_rounded,
+                    size: 18,
+                    color: navy,
+                  ),
                   label: Text(
                     'Add all ${notDone.length} not practiced today',
                     style: GoogleFonts.poppins(
@@ -5072,43 +5939,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
     );
   }
 
-  Widget _step(String n, String label) {
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: 13,
-          backgroundColor: navy.withOpacity(.10),
-          child: Text(
-            n,
-            style: GoogleFonts.poppins(
-              color: navy,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-            color: textDark,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _stepLine() => Expanded(
-    child: Container(
-      height: 2,
-      margin: const EdgeInsets.only(bottom: 18, left: 6, right: 6),
-      color: border,
-    ),
-  );
-
-  Widget _progressCard(int doneCount, int total, List<CallParticipantState> students) {
+  Widget _progressCard(
+    int doneCount,
+    int total,
+    List<CallParticipantState> students,
+  ) {
     final double progress = total == 0 ? 0 : doneCount / total;
     final int left = total - doneCount;
     return Container(
@@ -5142,7 +5977,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
               const SizedBox(width: 8),
               if (left > 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: yellow.withOpacity(.35),
                     borderRadius: BorderRadius.circular(8),
@@ -5172,8 +6010,14 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
               PopupMenuButton<String>(
                 tooltip: 'More',
                 color: Colors.white,
-                icon: const Icon(Icons.more_vert_rounded, color: textSecondary, size: 20),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: textSecondary,
+                  size: 20,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 onSelected: (v) {
                   if (v == 'end') _confirmEndRound();
                 },
@@ -5182,7 +6026,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                     value: 'end',
                     child: Row(
                       children: [
-                        const Icon(Icons.stop_circle_outlined, color: red, size: 18),
+                        const Icon(
+                          Icons.stop_circle_outlined,
+                          color: red,
+                          size: 18,
+                        ),
                         const SizedBox(width: 10),
                         Text(
                           'End practice round',
@@ -5460,7 +6308,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   ),
                   child: Text(
                     'Close round',
-                    style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -5479,7 +6330,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   ),
                   child: Text(
                     'Pick more',
-                    style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -5524,7 +6378,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: index == 0 ? yellow : border, width: index == 0 ? 1.4 : 1),
+        border: Border.all(
+          color: index == 0 ? yellow : border,
+          width: index == 0 ? 1.4 : 1,
+        ),
       ),
       child: Row(
         children: [
@@ -5558,9 +6415,17 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   ),
                 ),
                 Text(
-                  !inClass ? 'Not in class now' : index == 0 ? 'Next' : 'Waiting',
+                  !inClass
+                      ? 'Not in class now'
+                      : index == 0
+                      ? 'Next'
+                      : 'Waiting',
                   style: GoogleFonts.poppins(
-                    color: !inClass ? red : index == 0 ? amber : textSecondary,
+                    color: !inClass
+                        ? red
+                        : index == 0
+                        ? amber
+                        : textSecondary,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -5569,9 +6434,24 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
             ),
           ),
           if (index > 0)
-            _iconBtn(Icons.arrow_upward_rounded, 'Move up', textSecondary, () => cc.moveUp(e.id)),
-          _iconBtn(Icons.play_circle_fill_rounded, 'Call now', teal, () => cc.makeCurrent(e)),
-          _iconBtn(Icons.close_rounded, 'Remove', red, () => cc.removeFromQueue(e.id)),
+            _iconBtn(
+              Icons.arrow_upward_rounded,
+              'Move up',
+              textSecondary,
+              () => cc.moveUp(e.id),
+            ),
+          _iconBtn(
+            Icons.play_circle_fill_rounded,
+            'Call now',
+            teal,
+            () => cc.makeCurrent(e),
+          ),
+          _iconBtn(
+            Icons.close_rounded,
+            'Remove',
+            red,
+            () => cc.removeFromQueue(e.id),
+          ),
         ],
       ),
     );
@@ -5640,35 +6520,40 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       final Set<String> practiced = cc.practicedToday.toSet();
       final String currentId = cc.current.value?.id ?? '';
       final List<String> queueIds = cc.queue.map((e) => e.id).toList();
-      final Set<String> otherBatchIds =
-          cc.otherBatch.map((v) => v['userId']?.toString() ?? '').toSet();
+      final Set<String> otherBatchIds = cc.otherBatch
+          .map((v) => v['userId']?.toString() ?? '')
+          .toSet();
 
       final int speakingCount = students.where((p) => p.isSpeaking).length;
       final int micCount = students.where((p) => p.isAudioEnabled).length;
-      final int practicedCount = students.where((p) => practiced.contains(p.userId)).length;
+      final int practicedCount = students
+          .where((p) => practiced.contains(p.userId))
+          .length;
       final int pendingCount = students.length - practicedCount;
 
       final q = search.trim().toLowerCase();
-      final list = students.where((p) {
-        if (q.isNotEmpty && !_nameOf(p).toLowerCase().contains(q)) return false;
-        switch (studentFilter) {
-          case 'speaking':
-            return p.isSpeaking;
-          case 'mic':
-            return p.isAudioEnabled;
-          case 'practiced':
-            return practiced.contains(p.userId);
-          case 'pending':
-            return !practiced.contains(p.userId);
-          default:
-            return true;
-        }
-      }).toList()
-        ..sort((a, b) {
-          if (a.isSpeaking != b.isSpeaking) return a.isSpeaking ? -1 : 1;
-          if (a.isAudioEnabled != b.isAudioEnabled) return a.isAudioEnabled ? -1 : 1;
-          return _nameOf(a).toLowerCase().compareTo(_nameOf(b).toLowerCase());
-        });
+      final list =
+          students.where((p) {
+            if (q.isNotEmpty && !_nameOf(p).toLowerCase().contains(q))
+              return false;
+            switch (studentFilter) {
+              case 'speaking':
+                return p.isSpeaking;
+              case 'mic':
+                return p.isAudioEnabled;
+              case 'practiced':
+                return practiced.contains(p.userId);
+              case 'pending':
+                return !practiced.contains(p.userId);
+              default:
+                return true;
+            }
+          }).toList()..sort((a, b) {
+            if (a.isSpeaking != b.isSpeaking) return a.isSpeaking ? -1 : 1;
+            if (a.isAudioEnabled != b.isAudioEnabled)
+              return a.isAudioEnabled ? -1 : 1;
+            return _nameOf(a).toLowerCase().compareTo(_nameOf(b).toLowerCase());
+          });
 
       return Column(
         children: [
@@ -5682,8 +6567,15 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                 style: GoogleFonts.poppins(color: textDark, fontSize: 12),
                 decoration: InputDecoration(
                   hintText: 'Search student…',
-                  hintStyle: GoogleFonts.poppins(color: textSecondary, fontSize: 12),
-                  prefixIcon: const Icon(Icons.search_rounded, color: navy, size: 19),
+                  hintStyle: GoogleFonts.poppins(
+                    color: textSecondary,
+                    fontSize: 12,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: navy,
+                    size: 19,
+                  ),
                   suffixIcon: search.isEmpty
                       ? null
                       : IconButton(
@@ -5691,7 +6583,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                             _searchCtrl.clear();
                             setState(() => search = '');
                           },
-                          icon: const Icon(Icons.close_rounded, size: 17, color: textSecondary),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 17,
+                            color: textSecondary,
+                          ),
                         ),
                   filled: true,
                   fillColor: Colors.white,
@@ -5730,12 +6626,13 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                 : GridView.builder(
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 110,
-                      mainAxisExtent: 114,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 110,
+                          mainAxisExtent: 114,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
                     itemCount: list.length,
                     itemBuilder: (context, i) {
                       final p = list[i];
@@ -5807,7 +6704,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         : canSpeak
         ? Icons.mic_off_rounded
         : Icons.lock_rounded;
-    final Color micColor = micOn ? green : canSpeak ? red : amber;
+    final Color micColor = micOn
+        ? green
+        : canSpeak
+        ? red
+        : amber;
 
     String tag = '';
     Color tagColor = textSecondary;
@@ -5853,13 +6754,20 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
               children: [
                 _avatar(name, 22, ring: speaking),
                 if (p.weakNet) // 📶 this student's internet is weak
-                  const Positioned(left: -5, bottom: -3, child: WeakNetDot(size: 17)),
+                  const Positioned(
+                    left: -5,
+                    bottom: -3,
+                    child: WeakNetDot(size: 17),
+                  ),
                 if (cc.mergedFrom[p.userId] != null)
                   Positioned(
                     right: -5,
                     top: -5,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xff7A5AF8),
                         borderRadius: BorderRadius.circular(6),
@@ -5867,10 +6775,16 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       ),
                       child: Text(
                         // "Stage 2" → "S2" (small badge)
-                        cc.mergedFrom[p.userId]!.toLowerCase().startsWith('stage')
+                        cc.mergedFrom[p.userId]!.toLowerCase().startsWith(
+                              'stage',
+                            )
                             ? 'S${cc.mergedFrom[p.userId]!.replaceAll(RegExp(r'[^0-9]'), '')}'
                             : StreamNames.short(cc.mergedFrom[p.userId]!),
-                        style: GoogleFonts.poppins(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800),
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -5955,7 +6869,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                 color: teal.withOpacity(.10),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.people_outline_rounded, color: teal, size: 30),
+              child: const Icon(
+                Icons.people_outline_rounded,
+                color: teal,
+                size: 30,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -6045,40 +6963,78 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (isCurrent)
-                    _actionTile(Icons.check_circle_rounded, 'Mark practiced', green,
-                        () => run(_markPracticed))
+                    _actionTile(
+                      Icons.check_circle_rounded,
+                      'Mark practiced',
+                      green,
+                      () => run(_markPracticed),
+                    )
                   else
-                    _actionTile(Icons.record_voice_over_rounded, 'Practice now', navy, () {
-                      run(() {
-                        cc.makeCurrent(_entry(p));
-                        setState(() => tab = 0);
-                      });
-                    }),
+                    _actionTile(
+                      Icons.record_voice_over_rounded,
+                      'Practice now',
+                      navy,
+                      () {
+                        run(() {
+                          cc.makeCurrent(_entry(p));
+                          setState(() => tab = 0);
+                        });
+                      },
+                    ),
                   if (!queued)
-                    _actionTile(Icons.playlist_add_rounded, 'Add to practice line', blue, () {
-                      run(() {
-                        cc.addToQueue([_entry(p)]);
-                        _toast('$name added to the practice line');
-                      });
-                    })
+                    _actionTile(
+                      Icons.playlist_add_rounded,
+                      'Add to practice line',
+                      blue,
+                      () {
+                        run(() {
+                          cc.addToQueue([_entry(p)]);
+                          _toast('$name added to the practice line');
+                        });
+                      },
+                    )
                   else if (!isCurrent)
-                    _actionTile(Icons.remove_circle_outline_rounded, 'Remove from practice line',
-                        textSecondary, () => run(() => cc.removeFromQueue(p.userId))),
+                    _actionTile(
+                      Icons.remove_circle_outline_rounded,
+                      'Remove from practice line',
+                      textSecondary,
+                      () => run(() => cc.removeFromQueue(p.userId)),
+                    ),
                   if (locked)
                     allowed
-                        ? _actionTile(Icons.lock_rounded, 'Stop allowing (mute)', amber,
-                            () => run(() => cc.setAllowed(p.userId, false)))
-                        : _actionTile(Icons.lock_open_rounded, 'Allow to speak', green,
-                            () => run(() => cc.setAllowed(p.userId, true))),
+                        ? _actionTile(
+                            Icons.lock_rounded,
+                            'Stop allowing (mute)',
+                            amber,
+                            () => run(() => cc.setAllowed(p.userId, false)),
+                          )
+                        : _actionTile(
+                            Icons.lock_open_rounded,
+                            'Allow to speak',
+                            green,
+                            () => run(() => cc.setAllowed(p.userId, true)),
+                          ),
                   if (p.isAudioEnabled)
-                    _actionTile(Icons.mic_off_rounded, 'Mute mic', textSecondary,
-                        () => run(() => cc.muteOne(p.userId))),
+                    _actionTile(
+                      Icons.mic_off_rounded,
+                      'Mute mic',
+                      textSecondary,
+                      () => run(() => cc.muteOne(p.userId)),
+                    ),
                   if (practiced)
-                    _actionTile(Icons.undo_rounded, 'Undo “practiced”', textSecondary,
-                        () => run(() => _confirmUndo(_entry(p)))),
+                    _actionTile(
+                      Icons.undo_rounded,
+                      'Undo “practiced”',
+                      textSecondary,
+                      () => run(() => _confirmUndo(_entry(p))),
+                    ),
                   const Divider(height: 18),
-                  _actionTile(Icons.person_remove_rounded, 'Remove from class', red,
-                      () => run(() => _kickParticipant(p))),
+                  _actionTile(
+                    Icons.person_remove_rounded,
+                    'Remove from class',
+                    red,
+                    () => run(() => _kickParticipant(p)),
+                  ),
                 ],
               ),
             ),
@@ -6096,7 +7052,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .8),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * .8,
+        ),
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -6130,7 +7088,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                             ),
                             Text(
                               'Today • attendance counted, shown as "joined another timing"',
-                              style: GoogleFonts.poppins(color: textSecondary, fontSize: 10.5),
+                              style: GoogleFonts.poppins(
+                                color: textSecondary,
+                                fontSize: 10.5,
+                              ),
                             ),
                           ],
                         ),
@@ -6144,7 +7105,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                     child: Text(
                       'Everyone in your class is in their own batch 👍',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(color: textSecondary, fontSize: 12),
+                      style: GoogleFonts.poppins(
+                        color: textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   )
                 else
@@ -6157,9 +7121,15 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       itemBuilder: (_, i) {
                         final v = list[i];
                         final name = (v['userName'] ?? 'Student').toString();
-                        final own = BatchSlots.shortOf(v['ownBatch'], fallback: 'Not set');
+                        final own = BatchSlots.shortOf(
+                          v['ownBatch'],
+                          fallback: 'Not set',
+                        );
                         final joinedRaw = (v['joinedBatch'] ?? '').toString();
-                        final joined = BatchSlots.shortOf(joinedRaw, fallback: joinedRaw);
+                        final joined = BatchSlots.shortOf(
+                          joinedRaw,
+                          fallback: joinedRaw,
+                        );
                         return Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -6228,7 +7198,12 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
     ),
   );
 
-  Widget _actionTile(IconData icon, String label, Color color, VoidCallback onTap) {
+  Widget _actionTile(
+    IconData icon,
+    String label,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
@@ -6289,7 +7264,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           final visible = available
-              .where((p) => _nameOf(p).toLowerCase().contains(q.trim().toLowerCase()))
+              .where(
+                (p) =>
+                    _nameOf(p).toLowerCase().contains(q.trim().toLowerCase()),
+              )
               .toList();
           final notPracticed = available
               .where((p) => !cc.practicedToday.contains(p.userId))
@@ -6338,7 +7316,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close_rounded, color: textSecondary),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -6349,11 +7330,21 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       height: 42,
                       child: TextField(
                         onChanged: (v) => setSheet(() => q = v),
-                        style: GoogleFonts.poppins(color: textDark, fontSize: 12),
+                        style: GoogleFonts.poppins(
+                          color: textDark,
+                          fontSize: 12,
+                        ),
                         decoration: InputDecoration(
                           hintText: 'Search…',
-                          hintStyle: GoogleFonts.poppins(color: textSecondary, fontSize: 12),
-                          prefixIcon: const Icon(Icons.search_rounded, color: navy, size: 19),
+                          hintStyle: GoogleFonts.poppins(
+                            color: textSecondary,
+                            fontSize: 12,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: navy,
+                            size: 19,
+                          ),
                           filled: true,
                           fillColor: background,
                           contentPadding: EdgeInsets.zero,
@@ -6423,9 +7414,14 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                           }),
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: selected ? teal.withOpacity(.08) : Colors.transparent,
+                              color: selected
+                                  ? teal.withOpacity(.08)
+                                  : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -6439,7 +7435,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                     color: selected ? teal : Colors.white,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: selected ? teal : const Color(0xFFC5D5E0),
+                                      color: selected
+                                          ? teal
+                                          : const Color(0xFFC5D5E0),
                                       width: 1.6,
                                     ),
                                   ),
@@ -6459,7 +7457,8 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         name,
@@ -6472,7 +7471,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                         ),
                                       ),
                                       Text(
-                                        done ? 'Practiced today ✓' : 'Not practiced yet',
+                                        done
+                                            ? 'Practiced today ✓'
+                                            : 'Not practiced yet',
                                         style: GoogleFonts.poppins(
                                           color: done ? green : textSecondary,
                                           fontSize: 10,
@@ -6483,9 +7484,13 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                   ),
                                 ),
                                 Icon(
-                                  p.isAudioEnabled ? Icons.mic_rounded : Icons.mic_off_rounded,
+                                  p.isAudioEnabled
+                                      ? Icons.mic_rounded
+                                      : Icons.mic_off_rounded,
                                   size: 17,
-                                  color: p.isAudioEnabled ? green : const Color(0xFFB0BFCB),
+                                  color: p.isAudioEnabled
+                                      ? green
+                                      : const Color(0xFFB0BFCB),
                                 ),
                               ],
                             ),
@@ -6505,7 +7510,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                           onPressed: picked.isEmpty
                               ? null
                               : () {
-                                  final byId = {for (final p in available) p.userId: p};
+                                  final byId = {
+                                    for (final p in available) p.userId: p,
+                                  };
                                   final entries = picked
                                       .where(byId.containsKey)
                                       .map((id) => _entry(byId[id]!))
@@ -6625,7 +7632,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       ),
                       child: Text(
                         'Cancel',
-                        style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -6644,7 +7654,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       ),
                       child: Text(
                         confirmLabel,
-                        style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -6663,12 +7676,16 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       icon: Icons.undo_rounded,
       color: amber,
       title: 'Undo practice for ${e.name}?',
-      message: 'They will show as “not practiced” for today (also for the admin).',
+      message:
+          'They will show as “not practiced” for today (also for the admin).',
       confirmLabel: 'Undo',
     );
     if (!yes) return;
     final ok = await cc.undoPractice(e);
-    _toast(ok ? 'Undone' : 'Could not undo. Check the internet.', color: ok ? deepNavy : red);
+    _toast(
+      ok ? 'Undone' : 'Could not undo. Check the internet.',
+      color: ok ? deepNavy : red,
+    );
   }
 
   Future<void> _confirmEndRound() async {
@@ -6676,7 +7693,8 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       icon: Icons.stop_circle_outlined,
       color: red,
       title: 'End this practice round?',
-      message: 'The line is cleared. Students already marked stay saved as practiced.',
+      message:
+          'The line is cleared. Students already marked stay saved as practiced.',
       confirmLabel: 'End round',
     );
     if (yes) cc.endRound();
@@ -6703,7 +7721,10 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
   // ---------------------------------------------------------------------
   // Bottom control bar
   // ---------------------------------------------------------------------
-  Widget _controlBar(CallParticipantState? me, List<CallParticipantState> students) {
+  Widget _controlBar(
+    CallParticipantState? me,
+    List<CallParticipantState> students,
+  ) {
     final bool myMicOn = me?.isAudioEnabled ?? false;
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
@@ -6744,12 +7765,6 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
             onTap: () => _openPicker(students),
           ),
           _roundAction(
-            icon: Icons.picture_in_picture_alt_rounded,
-            label: 'Minimize',
-            color: periwinkle,
-            onTap: _minimize,
-          ),
-          _roundAction(
             icon: Icons.call_end_rounded,
             label: 'End',
             color: red,
@@ -6785,7 +7800,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                   color: filled ? color : color.withOpacity(.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: filled ? Colors.white : color, size: 22),
+                child: Icon(
+                  icon,
+                  color: filled ? Colors.white : color,
+                  size: 22,
+                ),
               ),
               const SizedBox(height: 5),
               Text(
@@ -6918,7 +7937,12 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
     );
   }
 
-  Widget _avatar(String name, double radius, {bool ring = false, bool onDark = false}) {
+  Widget _avatar(
+    String name,
+    double radius, {
+    bool ring = false,
+    bool onDark = false,
+  }) {
     final Color color = _colorFor(name);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -6929,7 +7953,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       ),
       child: CircleAvatar(
         radius: radius,
-        backgroundColor: onDark ? Colors.white.withOpacity(.16) : color.withOpacity(.14),
+        backgroundColor: onDark
+            ? Colors.white.withOpacity(.16)
+            : color.withOpacity(.14),
         child: Text(
           _initial(name),
           style: GoogleFonts.poppins(
@@ -6951,7 +7977,8 @@ class _LiveDot extends StatefulWidget {
   State<_LiveDot> createState() => _LiveDotState();
 }
 
-class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin {
+class _LiveDotState extends State<_LiveDot>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),

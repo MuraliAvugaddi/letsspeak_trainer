@@ -411,22 +411,26 @@ class _ClassPipViewState extends State<ClassPipView> {
         if (!small && mq.size.width >= 300 && mq.size.height >= 300) {
           _fullSize = mq.size;
         }
-        Widget app = widget.child ?? const SizedBox.shrink();
-        if (small) {
-          app = ClipRect(
+        // The app stays in the SAME place in the tree every time (class keeps
+        // running), but in the small window it is NOT painted at all (Offstage)
+        // → nothing from the big class screen can show around the card.
+        final Widget app = Offstage(
+          offstage: small,
+          child: ClipRect(
             child: OverflowBox(
               alignment: Alignment.topLeft,
-              minWidth: _fullSize.width,
-              maxWidth: _fullSize.width,
-              minHeight: _fullSize.height,
-              maxHeight: _fullSize.height,
+              // null = use the screen's own size (normal full screen)
+              minWidth: small ? _fullSize.width : null,
+              maxWidth: small ? _fullSize.width : null,
+              minHeight: small ? _fullSize.height : null,
+              maxHeight: small ? _fullSize.height : null,
               child: MediaQuery(
-                data: mq.copyWith(size: _fullSize),
-                child: app,
+                data: small ? mq.copyWith(size: _fullSize) : mq,
+                child: widget.child ?? const SizedBox.shrink(),
               ),
             ),
-          );
-        }
+          ),
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -446,8 +450,10 @@ class _PipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: const Color(0xFF0E2F48),
-      child: FittedBox(
+      child: SizedBox.expand(
+        child: FittedBox(
         fit: BoxFit.contain,
+        alignment: Alignment.center,
         child: SizedBox(
           width: 300,
           height: 200,
@@ -586,6 +592,7 @@ class _PipCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

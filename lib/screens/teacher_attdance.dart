@@ -118,6 +118,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
   }
 
   String activeBatch = 'all'; // "all" | "none" | canonical batch label
+  String _statusFilter =
+      'all'; // all | present | late | absent  (tap the numbers)
+  String _search = ''; // 🔍 student name
   Map<String, dynamic>? teacherAttendanceRecord;
   Map<String, dynamic>?
   batchSummary; // per-timing present / late / absent / other timing
@@ -508,6 +511,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
               )
               .toList();
 
+    // 🔢 tap a number (Present / Late / Absent) + 🔍 search → the list below
+    bool isLate(Map s) => s['status'] == 'Late' || s['status'] == 'Partial';
+    final q = _search.trim().toLowerCase();
+    final List<Map<String, dynamic>> shownList = visibleList.where((s) {
+      if (_statusFilter == 'present' && s['status'] != 'Present') return false;
+      if (_statusFilter == 'late' && !isLate(s)) return false;
+      if (_statusFilter == 'absent' && s['status'] != 'Absent') return false;
+      if (q.isNotEmpty &&
+          !(s['userName'] ?? '').toString().toLowerCase().contains(q))
+        return false;
+      return true;
+    }).toList();
+
     final int totalCount = visibleList.length;
     final int presentCount = visibleList
         .where((s) => s['status'] == 'Present')
@@ -564,50 +580,43 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildDateAndActionBar(
-                              context,
-                              dateLabel,
-                              teacherMode,
-                            ),
-                            const SizedBox(height: 16),
-                            if (teacherAttendanceRecord != null)
+                            // 📅 slim date row (+ GPS button for offline)
+                            _buildDateRow(dateLabel, teacherMode),
+                            const SizedBox(height: 10),
+                            if (teacherAttendanceRecord != null) ...[
                               _buildTrainerStatus(
                                 trainerStatus,
                                 trainerStatusColor,
                                 teacherMode,
                                 desktop,
                               ),
-                            const SizedBox(height: 16),
+                              const SizedBox(height: 10),
+                            ],
                             _buildBatchChips(),
-                            const SizedBox(height: 12),
-                            _buildSummary(
+                            const SizedBox(height: 10),
+                            // 🔢 one card: Total • Present • Late • Absent (tap = filter) + practice
+                            _buildCountsCard(
                               totalCount,
                               presentCount,
                               lateCount,
                               absentCount,
+                              practicedCount,
                             ),
-                            const SizedBox(height: 12),
-                            _buildPracticeProgress(practicedCount, totalCount),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 14),
                             _buildBatchSummary(),
-                            const SizedBox(height: 22),
-                            Text(
-                              'Classroom attendance',
-                              style: GoogleFonts.poppins(
-                                color: deepNavy,
-                                fontSize: desktop ? 20 : 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 13),
+                            const SizedBox(height: 16),
+                            _buildListHeader(shownList.length),
+                            const SizedBox(height: 10),
                             if (isLoading)
                               _buildLoading()
-                            else if (visibleList.isEmpty)
-                              _buildEmptyState()
+                            else if (shownList.isEmpty)
+                              (visibleList.isEmpty
+                                  ? _buildEmptyState()
+                                  : _noMatch())
                             else if (desktop)
-                              _buildDesktopStudents(visibleList)
+                              _buildDesktopStudents(shownList)
                             else
-                              _buildMobileStudents(visibleList),
+                              _buildMobileStudents(shownList),
                           ],
                         ),
                       ),
@@ -651,7 +660,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           ),
           const SizedBox(height: 2),
           Text(
-            '$language • $stage • ${StreamNames.of(section)}',
+            [
+              language,
+              'Stage ${stage.replaceAll(RegExp(r'[^0-9]'), '')}',
+              StreamNames.of(section),
+            ].where((e) => e.trim().isNotEmpty).join(' • '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(
@@ -678,144 +691,349 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     );
   }
 
-  Widget _buildDateAndActionBar(
-    BuildContext context,
-    String dateLabel,
-    String teacherMode,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: navy.withOpacity(.10)),
-        boxShadow: [
-          BoxShadow(
-            color: navy.withOpacity(.06),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
+  // =====================================================================
+  // 📅 slim date row — tap to change the day (offline: GPS button beside it)
+  // =====================================================================
+  Widget _buildDateRow(String dateLabel, String teacherMode) {
+    final bool today = DateUtils.isSameDay(selectedDate, DateTime.now());
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _selectDate(context),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: navy.withOpacity(.10)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.event_rounded, color: navy, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      today ? 'Today • $dateLabel' : dateLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        color: deepNavy,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: navy,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (teacherMode == 'offline') ...[
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 44,
+            child: ElevatedButton.icon(
+              onPressed: isCheckingIn ? null : _handleTeacherGeoCheckIn,
+              icon: isCheckingIn
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.location_on_rounded, size: 17),
+              label: Text(
+                isCheckingIn ? 'Checking…' : 'Check-in',
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: teal,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: teal.withOpacity(.45),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
           ),
         ],
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final bool compact = constraints.maxWidth < 500;
-          return compact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _dateButton(dateLabel),
-                    if (teacherMode == 'offline') ...[
-                      const SizedBox(height: 10),
-                      _geoButton(),
-                    ],
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: _dateButton(dateLabel)),
-                    if (teacherMode == 'offline') ...[
-                      const SizedBox(width: 12),
-                      _geoButton(),
-                    ],
-                  ],
-                );
-        },
-      ),
+      ],
     );
   }
 
-  Widget _dateButton(String dateLabel) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(15),
-      onTap: () => _selectDate(context),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: navy.withOpacity(.10)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: navy.withOpacity(.10),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(Icons.event_rounded, color: navy, size: 20),
+  // =====================================================================
+  // 🔢 COUNTS — one card. Tap a number → the list shows only those students.
+  // =====================================================================
+  Widget _buildCountsCard(
+    int total,
+    int present,
+    int late,
+    int absent,
+    int practiced,
+  ) {
+    Widget tile(String key, String label, int value, Color color) {
+      final bool sel = _statusFilter == key;
+      final Color txt = color == yellow ? const Color(0xFF9A7B00) : color;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(
+            () => _statusFilter = (sel && key != 'all') ? 'all' : key,
+          ),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: sel
+                  ? (color == yellow ? const Color(0xFFE5B800) : color)
+                  : color.withOpacity(.09),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 11),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
               children: [
                 Text(
-                  'SELECTED DATE',
+                  '$value',
                   style: GoogleFonts.poppins(
-                    color: textSecondary,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .7,
+                    color: sel ? Colors.white : txt,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 2),
                 Text(
-                  dateLabel,
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: deepNavy,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    color: sel ? Colors.white.withOpacity(.9) : textSecondary,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-            const Spacer(),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: navy,
-              size: 20,
-            ),
-          ],
+          ),
         ),
+      );
+    }
+
+    final double progress = total == 0 ? 0 : practiced / total;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: navy.withOpacity(.08)),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withOpacity(.045),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              tile('all', 'Total', total, navy),
+              const SizedBox(width: 6),
+              tile('present', 'Present', present, teal),
+              const SizedBox(width: 6),
+              tile('late', 'Late', late, yellow),
+              const SizedBox(width: 6),
+              tile('absent', 'Absent', absent, red),
+            ],
+          ),
+          const SizedBox(height: 11),
+          // 🎤 speaking practice — one line
+          Row(
+            children: [
+              const Icon(
+                Icons.record_voice_over_rounded,
+                color: teal,
+                size: 16,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Practice',
+                style: GoogleFonts.poppins(
+                  color: deepNavy,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: const Color(0xFFE7EEF5),
+                    valueColor: const AlwaysStoppedAnimation<Color>(teal),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$practiced/$total',
+                style: GoogleFonts.poppins(
+                  color: teal,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _geoButton() {
-    return SizedBox(
-      height: 62,
-      child: ElevatedButton.icon(
-        onPressed: isCheckingIn ? null : _handleTeacherGeoCheckIn,
-        icon: isCheckingIn
-            ? const SizedBox(
-                width: 17,
-                height: 17,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
+  // =====================================================================
+  // 👥 "Students" + count + 🔍 search (find a student → give club access)
+  // =====================================================================
+  Widget _buildListHeader(int count) {
+    String f = '';
+    if (_statusFilter == 'present') f = 'Present';
+    if (_statusFilter == 'late') f = 'Late';
+    if (_statusFilter == 'absent') f = 'Absent';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Students',
+              style: GoogleFonts.poppins(
+                color: deepNavy,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: navy.withOpacity(.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$count',
+                style: GoogleFonts.poppins(
+                  color: navy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
-              )
-            : const Icon(Icons.location_on_rounded, size: 18),
-        label: Text(
-          isCheckingIn ? 'Checking location...' : 'Geo Check-In',
-          style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Spacer(),
+            if (f.isNotEmpty)
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _statusFilter = 'all'),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: navy.withOpacity(.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        f,
+                        style: GoogleFonts.poppins(
+                          color: navy,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(Icons.close_rounded, size: 13, color: navy),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: teal,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: teal.withOpacity(.45),
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 44,
+          child: TextField(
+            onChanged: (v) => setState(() => _search = v),
+            textInputAction: TextInputAction.search,
+            style: GoogleFonts.poppins(fontSize: 13, color: deepNavy),
+            decoration: InputDecoration(
+              hintText: 'Search student → give club access',
+              hintStyle: GoogleFonts.poppins(
+                fontSize: 12,
+                color: textSecondary,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: textSecondary,
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: EdgeInsets.zero,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: navy.withOpacity(.12)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: navy, width: 1.2),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
+
+  Widget _noMatch() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 34),
+    child: Center(
+      child: Column(
+        children: [
+          Icon(Icons.search_off_rounded, size: 34, color: navy.withOpacity(.4)),
+          const SizedBox(height: 8),
+          Text(
+            'No student found',
+            style: GoogleFonts.poppins(
+              color: deepNavy,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            'Check the name or clear the filter.',
+            style: GoogleFonts.poppins(color: textSecondary, fontSize: 11),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _buildTrainerStatus(
     String status,
@@ -844,14 +1062,14 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [navy, blue],
         ),
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
             color: navy.withOpacity(.16),
@@ -863,8 +1081,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
       child: Row(
         children: [
           Container(
-            width: desktop ? 52 : 46,
-            height: desktop ? 52 : 46,
+            width: desktop ? 48 : 38,
+            height: desktop ? 48 : 38,
             decoration: BoxDecoration(
               color: Colors.white.withOpacity(.12),
               borderRadius: BorderRadius.circular(15),
@@ -877,7 +1095,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                   ? Icons.person_off_rounded
                   : Icons.schedule_rounded,
               color: statusColor == yellow ? yellow : statusColor,
-              size: 25,
+              size: 21,
             ),
           ),
           const SizedBox(width: 13),
@@ -886,10 +1104,10 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Your Trainer Status',
+                  'Your attendance',
                   style: GoogleFonts.poppins(
                     color: Colors.white,
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -928,7 +1146,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     ];
 
     return SizedBox(
-      height: 40,
+      height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
@@ -988,104 +1206,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     );
   }
 
-  Widget _buildSummary(int total, int present, int late, int absent) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bool small = constraints.maxWidth < 500;
-        return GridView.count(
-          crossAxisCount: small ? 2 : 4,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: small ? 1.85 : 2.35,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            _summaryCard('Total', total, navy, Icons.groups_rounded),
-            _summaryCard(
-              'Present',
-              present,
-              teal,
-              Icons.check_circle_outline_rounded,
-            ),
-            _summaryCard('Late', late, yellow, Icons.schedule_rounded),
-            _summaryCard('Absent', absent, red, Icons.cancel_outlined),
-          ],
-        );
-      },
-    );
-  }
-
-  // 🎤 Speaking practice done in the live class (marked with "Mark practiced")
-  Widget _buildPracticeProgress(int practiced, int total) {
-    final double progress = total == 0 ? 0 : practiced / total;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: teal.withOpacity(.22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: teal.withOpacity(.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.record_voice_over_rounded,
-                  color: teal,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Speaking practice',
-                  style: GoogleFonts.poppins(
-                    color: deepNavy,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                '$practiced of $total done',
-                style: GoogleFonts.poppins(
-                  color: teal,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 7,
-              backgroundColor: const Color(0xFFE7EEF5),
-              valueColor: const AlwaysStoppedAnimation<Color>(teal),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            total - practiced > 0
-                ? '${total - practiced} still to practice'
-                : 'Everyone has practiced 🎉',
-            style: GoogleFonts.poppins(color: textSecondary, fontSize: 10),
-          ),
-        ],
-      ),
-    );
-  }
-
   // =====================================================================
   // ⏰ BATCH-WISE SUMMARY — every timing: total, on time, late, absent,
   // came from another timing, attended another timing (still counted)
@@ -1107,19 +1227,19 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
       children: [
         Row(
           children: [
-            const Icon(Icons.schedule_rounded, color: navy, size: 18),
-            const SizedBox(width: 7),
+            const Icon(Icons.schedule_rounded, color: navy, size: 17),
+            const SizedBox(width: 6),
             Text(
-              'Batch-wise summary',
+              'By timing',
               style: GoogleFonts.poppins(
                 color: deepNavy,
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const Spacer(),
             Text(
-              'Tap a timing for names',
+              'Tap for names',
               style: GoogleFonts.poppins(color: textSecondary, fontSize: 10),
             ),
           ],
@@ -1154,7 +1274,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           )
         else
           SizedBox(
-            height: 150,
+            height: 104,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: batches.length,
@@ -1193,8 +1313,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
       borderRadius: BorderRadius.circular(18),
       onTap: () => _showBatchDetails(b),
       child: Container(
-        width: 230,
-        padding: const EdgeInsets.all(13),
+        width: 210,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
@@ -1244,23 +1364,35 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                 valueColor: const AlwaysStoppedAnimation<Color>(teal),
               ),
             ),
-            const SizedBox(height: 9),
-            Wrap(
-              spacing: 5,
-              runSpacing: 5,
+            const SizedBox(height: 8),
+            // one line: ✅ on time • ⏰ late • ❌ absent
+            Row(
               children: [
-                pill('${_toInt(c['present'])} on time', green),
-                pill(
-                  '${_toInt(c['late']) + _toInt(c['partial'])} late',
-                  yellow,
-                ),
-                pill('${_toInt(c['absent'])} absent', red),
-                if (_toInt(c['fromOther']) > 0)
-                  pill('+${_toInt(c['fromOther'])} from other timing', blue),
-                if (_toInt(c['elsewhere']) > 0)
-                  pill('${_toInt(c['elsewhere'])} joined other timing', navy),
+                pill('✓ ${_toInt(c['present'])}', green),
+                const SizedBox(width: 5),
+                pill('⏰ ${_toInt(c['late']) + _toInt(c['partial'])}', yellow),
+                const SizedBox(width: 5),
+                pill('✕ ${_toInt(c['absent'])}', red),
               ],
             ),
+            if (_toInt(c['fromOther']) > 0 || _toInt(c['elsewhere']) > 0) ...[
+              const SizedBox(height: 5),
+              Text(
+                [
+                  if (_toInt(c['fromOther']) > 0)
+                    '+${_toInt(c['fromOther'])} from other timing',
+                  if (_toInt(c['elsewhere']) > 0)
+                    '${_toInt(c['elsewhere'])} joined other timing',
+                ].join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  color: blue,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1409,60 +1541,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           Text(
             detail,
             style: GoogleFonts.poppins(color: textSecondary, fontSize: 10.5),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryCard(String label, int value, Color color, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: color.withOpacity(.18)),
-        boxShadow: [
-          BoxShadow(
-            color: navy.withOpacity(.045),
-            blurRadius: 13,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 37,
-            height: 37,
-            decoration: BoxDecoration(
-              color: color.withOpacity(.11),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: color, size: 19),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '$value',
-                style: GoogleFonts.poppins(
-                  color: deepNavy,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                label,
-                style: GoogleFonts.poppins(
-                  color: textSecondary,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -1629,11 +1707,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
 
         return Container(
           width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 11),
-          padding: const EdgeInsets.all(15),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: color.withOpacity(.18)),
             boxShadow: [
               BoxShadow(
@@ -1645,8 +1723,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
           ),
           child: Row(
             children: [
-              _studentAvatar(name, color, radius: 22),
-              const SizedBox(width: 12),
+              _studentAvatar(name, color, radius: 19),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1657,11 +1735,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         color: deepNavy,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     // ⏰ every detail fully visible (wraps to the next line, never "…")
                     Wrap(
                       spacing: 5,

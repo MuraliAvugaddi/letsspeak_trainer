@@ -1,3 +1,4 @@
+import 'package:letsspeak_trainer/services/material_cache.dart'; // 📥 saved on the phone
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -18,12 +19,16 @@ class PdfViewerScreen extends StatefulWidget {
   final String? url;
   final int version;
 
+  /// 📥 lesson id from the server → uses the copy saved by MaterialCache (opens offline)
+  final String? lessonId;
+
   const PdfViewerScreen({
     super.key,
     required this.fileName,
     required this.stageFolder,
     this.url,
     this.version = 1,
+    this.lessonId,
   });
 
   @override
@@ -157,6 +162,19 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   /// Downloads once and keeps a copy, so re-opening the same lesson is instant.
   Future<void> _loadPdfFromUrl() async {
+    // 📥 saved in the background already (or download it now, shared with the list)
+    if (widget.lessonId != null && widget.lessonId!.isNotEmpty) {
+      final f = await MaterialCache.ensure(widget.lessonId!, widget.version, widget.url!);
+      if (!mounted) return;
+      if (f != null) {
+        setState(() {
+          localPdfPath = f.path;
+          isLoading = false;
+          errorMessage = '';
+        });
+        return;
+      }
+    }
     try {
       final dir = await getApplicationSupportDirectory();
       final safe = widget.fileName.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
@@ -809,9 +827,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
                 autoSpacing: true,
 
-                pageFling: true,
+                pageFling: false, // smooth scroll (no jumping to the last page)
 
-                pageSnap: true,
+                pageSnap: false,
 
                 defaultPage: 0,
 

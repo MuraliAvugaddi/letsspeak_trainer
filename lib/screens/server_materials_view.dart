@@ -9,6 +9,7 @@ import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:letsspeak_trainer/screens/PdfViewerScreen.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
+import 'package:letsspeak_trainer/services/material_cache.dart'; // 📥 saved on the phone
 
 /// One lesson PDF uploaded by the admin.
 class _Lesson {
@@ -146,6 +147,7 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
       setState(() {
         _lessons = list;
         _loading = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _prefetch());
         if (_months > 0) {
           // open the newest month that already has lessons
           int newest = 1;
@@ -179,7 +181,13 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
           stageFolder: _stageKey,
           url: l.url,
           version: l.version,
+          lessonId: l.id,
         ));
+  }
+
+  /// 📥 save every lesson of this stage on the phone (background, one by one)
+  void _prefetch() {
+    MaterialCache.prefetch([for (final l in _lessons) (id: l.id, version: l.version, url: l.url)]);
   }
 
   @override
@@ -414,6 +422,23 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(color: deepNavy.withValues(alpha: 0.55), fontSize: 10)),
+                      // 📥 saved on the phone? (opens without internet)
+                      Obx(() {
+                        final st = MaterialCache.state[l.id];
+                        if (st == null) return const SizedBox.shrink();
+                        final saved = st == 'saved';
+                        final c = saved ? const Color(0xFF16A66A) : (st == 'error' ? const Color(0xFFE45757) : blue);
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Row(children: [
+                            Icon(saved ? Icons.offline_pin_rounded : (st == 'error' ? Icons.cloud_off_rounded : Icons.downloading_rounded),
+                                size: 12, color: c),
+                            const SizedBox(width: 4),
+                            Text(saved ? 'Saved on phone' : (st == 'error' ? 'Tap to download' : 'Saving…'),
+                                style: GoogleFonts.poppins(color: c, fontSize: 9.5, fontWeight: FontWeight.w600)),
+                          ]),
+                        );
+                      }),
                     ],
                   ),
                 ),

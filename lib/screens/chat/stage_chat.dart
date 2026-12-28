@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // status-bar icon colour
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -384,28 +385,191 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
     }
   }
 
+  /// ✉️ pick a student → open the chat
+  Future<void> _startNewChat(BuildContext context) async {
+    final res = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => StageChatNewSheet(side: widget.side),
+    );
+    if (res == null || !mounted) return;
+    await Get.to(
+      () => StageChatScreen(
+        id: res['id']!,
+        side: widget.side,
+        draft: res['draft'] ?? '',
+      ),
+    );
+    _load(quiet: true);
+  }
+
+  bool get _isTeacher => widget.side == ChatSide.teacher;
+
+  /// 💬 trainer: small sliding switch  [ Current ] [ Old stages 1 ]
+  Widget _teacherSwitch(BuildContext context) {
+    Widget seg(String label, int count, bool sel, VoidCallback tap) => Expanded(
+      child: GestureDetector(
+        onTap: tap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: sel ? _C.surface(context) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: sel
+                ? [
+                    BoxShadow(
+                      color: _C.navy.withOpacity(.10),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.poppins(
+                  color: sel ? _C.navy : _C.text(context).withOpacity(.55),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (count > 0) ...[
+                const SizedBox(width: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _C.navy.withOpacity(sel ? .12 : .07),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: GoogleFonts.poppins(
+                      color: _C.navy,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: _C.navy.withOpacity(.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          seg(
+            'Current',
+            _chats.length,
+            !_showOld,
+            () => setState(() => _showOld = false),
+          ),
+          seg(
+            'Old stages',
+            _old.length,
+            _showOld,
+            () => setState(() => _showOld = true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 💬 trainer: friendly empty screen with the tip + a button
+  Widget _teacherEmpty(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 40),
+    child: Column(
+      children: [
+        Container(
+          width: 84,
+          height: 84,
+          decoration: BoxDecoration(
+            color: _C.navy.withOpacity(.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            _showOld ? Icons.history_rounded : Icons.mark_chat_unread_outlined,
+            size: 38,
+            color: _C.navy.withOpacity(.7),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          _showOld ? 'No old chats' : 'No messages yet',
+          style: GoogleFonts.poppins(
+            color: _C.text(context),
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _showOld
+              ? 'Chats from your earlier stages show here.'
+              : 'When a student writes to you, it shows here.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.poppins(
+            color: _C.text(context).withOpacity(.6),
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        if (!_showOld) ...[
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7E0),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF3DD9B)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lightbulb_outline_rounded,
+                  size: 18,
+                  color: Color(0xFFC78B00),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Can\'t decide on a request? Open the chat and tap "Send to manager".',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF7A5A00),
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+
   Widget _newChatButton(BuildContext context) => Material(
     color: _C.navy,
     borderRadius: BorderRadius.circular(16),
     child: InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () async {
-        final res = await showModalBottomSheet<Map<String, String>>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => StageChatNewSheet(side: widget.side),
-        );
-        if (res == null || !mounted) return;
-        await Get.to(
-          () => StageChatScreen(
-            id: res['id']!,
-            side: widget.side,
-            draft: res['draft'] ?? '',
-          ),
-        );
-        _load(quiet: true);
-      },
+      onTap: () => _startNewChat(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(
@@ -475,7 +639,7 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
       onRefresh: () => _load(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, _isTeacher ? 90 : 30),
         children: [
           Center(
             child: ConstrainedBox(
@@ -483,17 +647,25 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _hint(context),
-                  const SizedBox(height: 12),
-                  // ✉️ trainer / manager writes first
-                  if (widget.side != ChatSide.student && !_showOld) ...[
+                  // 💬 trainer: no big banners — switch on top, "Message" button floats
+                  if (_isTeacher) ...[
+                    if (_old.isNotEmpty) ...[
+                      _teacherSwitch(context),
+                      const SizedBox(height: 12),
+                    ],
+                  ] else ...[
+                    _hint(context),
+                    const SizedBox(height: 12),
+                  ],
+                  // ✉️ manager writes first (trainer: floating button)
+                  if (widget.side == ChatSide.staff && !_showOld) ...[
                     _newChatButton(context),
                     const SizedBox(height: 12),
                   ],
                   if (widget.side == ChatSide.staff) ...[
                     _staffFilters(context),
                     const SizedBox(height: 12),
-                  ] else if (_old.isNotEmpty) ...[
+                  ] else if (!_isTeacher && _old.isNotEmpty) ...[
                     Row(
                       children: [
                         _tab(
@@ -522,6 +694,8 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
                     )
                   else if (_error.isNotEmpty)
                     _empty(context, Icons.wifi_off_rounded, _error)
+                  else if (list.isEmpty && _isTeacher)
+                    _teacherEmpty(context)
                   else if (list.isEmpty)
                     _empty(
                       context,
@@ -548,23 +722,72 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
       ),
     );
 
-    if (widget.embedded) return Container(color: _C.bg(context), child: body);
+    // ✏️ trainer: "Message a student" floats bottom-right (like WhatsApp)
+    final Widget? fab = _isTeacher && !_showOld
+        ? FloatingActionButton.extended(
+            heroTag: 'trainer_new_chat',
+            onPressed: () => _startNewChat(context),
+            backgroundColor: _C.navy,
+            foregroundColor: Colors.white,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            icon: const Icon(Icons.edit_rounded, size: 19),
+            label: Text(
+              'Message a student',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        : null;
+
+    if (widget.embedded) {
+      return Container(
+        color: _C.bg(context),
+        child: fab == null
+            ? body
+            : Stack(
+                children: [
+                  Positioned.fill(child: body),
+                  Positioned(right: 16, bottom: 16, child: fab),
+                ],
+              ),
+      );
+    }
     return Scaffold(
       backgroundColor: _C.bg(context),
       appBar: AppBar(
-        backgroundColor: _C.bg(context),
+        // 🔵 blue app bar (logo colours)
+        backgroundColor: _C.navy,
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_C.deepNavy, _C.navy, Color(0xFF2C6F9F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        systemOverlayStyle:
+            SystemUiOverlayStyle.light, // white status-bar icons
+        foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
           _title,
           style: GoogleFonts.poppins(
-            color: _C.text(context),
+            color: Colors.white,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
         ),
-        iconTheme: IconThemeData(color: _C.text(context)),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
+      floatingActionButton: fab,
       body: body,
     );
   }
@@ -1500,10 +1723,24 @@ class _StageChatScreenState extends State<StageChatScreen> {
     return Scaffold(
       backgroundColor: _C.bg(context),
       appBar: AppBar(
-        backgroundColor: _C.surface(context),
+        // 🔵 blue app bar (logo colours)
+        backgroundColor: _C.navy,
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_C.deepNavy, _C.navy, Color(0xFF2C6F9F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        systemOverlayStyle:
+            SystemUiOverlayStyle.light, // white status-bar icons
+        foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _C.text(context)),
+        iconTheme: const IconThemeData(color: Colors.white),
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1513,7 +1750,7 @@ class _StageChatScreenState extends State<StageChatScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
-                color: _C.text(context),
+                color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -1524,7 +1761,7 @@ class _StageChatScreenState extends State<StageChatScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.poppins(
-                  color: _C.muted(context),
+                  color: Colors.white.withOpacity(.78),
                   fontSize: 10,
                 ),
               ),
@@ -1534,21 +1771,28 @@ class _StageChatScreenState extends State<StageChatScreen> {
           if (_staff && phone.isNotEmpty)
             IconButton(
               tooltip: 'Call $phone',
-              icon: const Icon(Icons.call_rounded, color: _C.green),
+              icon: const Icon(Icons.call_rounded, color: Colors.white),
               onPressed: () => launchUrl(Uri.parse('tel:$phone')),
             ),
           if (_trainer && canWrite && status != 'with_manager')
             TextButton.icon(
               onPressed: _escalate,
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.white.withOpacity(.16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
               icon: const Icon(
                 Icons.forward_to_inbox_rounded,
                 size: 18,
-                color: _C.purple,
+                color: Colors.white,
               ),
               label: Text(
                 'Manager',
                 style: GoogleFonts.poppins(
-                  color: _C.purple,
+                  color: Colors.white,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1560,12 +1804,12 @@ class _StageChatScreenState extends State<StageChatScreen> {
               icon: const Icon(
                 Icons.check_circle_rounded,
                 size: 18,
-                color: _C.green,
+                color: Colors.white,
               ),
               label: Text(
                 'Solved',
                 style: GoogleFonts.poppins(
-                  color: _C.green,
+                  color: Colors.white,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -2003,7 +2247,6 @@ Widget _timingPill(BuildContext context, String timing) => Container(
   ),
 );
 
-
 // =====================================================================
 // ✉️ PICK A STUDENT  (trainer: own class • manager/admin: everyone)
 // =====================================================================
@@ -2085,9 +2328,9 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _opening = '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), backgroundColor: _C.red),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: _C.red));
     }
   }
 
@@ -2122,7 +2365,9 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         height: h * .82,
         decoration: BoxDecoration(
@@ -2183,11 +2428,20 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
                   _debounce?.cancel();
                   _debounce = Timer(const Duration(milliseconds: 400), _load);
                 },
-                style: GoogleFonts.poppins(fontSize: 13.5, color: _C.text(context)),
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: _C.text(context),
+                ),
                 decoration: InputDecoration(
                   hintText: _staff ? 'Name or phone…' : 'Student name…',
-                  hintStyle: GoogleFonts.poppins(fontSize: 13, color: _C.muted(context)),
-                  prefixIcon: Icon(Icons.search_rounded, color: _C.muted(context)),
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: _C.muted(context),
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: _C.muted(context),
+                  ),
                   filled: true,
                   fillColor: _C.soft(context),
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -2234,7 +2488,9 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
             const SizedBox(height: 6),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: _C.navy))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: _C.navy),
+                    )
                   : _error.isNotEmpty
                   ? Center(
                       child: Padding(
@@ -2333,9 +2589,14 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
                       children: [
                         if (timing.isNotEmpty) _timingPill(context, timing),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: (joined ? _C.green : _C.red).withOpacity(.12),
+                            color: (joined ? _C.green : _C.red).withOpacity(
+                              .12,
+                            ),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -2357,7 +2618,10 @@ class _StageChatNewSheetState extends State<StageChatNewSheet> {
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _C.navy),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _C.navy,
+                      ),
                     )
                   : Icon(
                       (p['chatId'] ?? '').toString().isNotEmpty

@@ -17,6 +17,9 @@ import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.SystemClock
+import android.os.PowerManager
+import android.provider.Settings
+import android.net.Uri
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -123,6 +126,38 @@ class MainActivity : FlutterActivity() {
                     "stop" -> {
                         ClassAudioService.stop(applicationContext)
                         result.success(true)
+                    }
+                    // 🔋 Vivo / Oppo / Xiaomi close apps in the background to save battery
+                    //    → "Don't optimise" keeps the class alive
+                    "batteryOk" -> {
+                        try {
+                            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                            result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.M || pm.isIgnoringBatteryOptimizations(packageName))
+                        } catch (e: Exception) {
+                            result.success(true)
+                        }
+                    }
+                    "askBattery" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            try {
+                                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                result.success(true)
+                            } catch (e2: Exception) {
+                                result.success(false)
+                            }
+                        }
+                    }
+                    "brand" -> result.success("${Build.MANUFACTURER} ${Build.BRAND}")
+                    "appSettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
                     }
                     "micReady" -> {
                         // 🎤 app is open + mic on → the class service gets the MIC type
@@ -280,6 +315,15 @@ class MainActivity : FlutterActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         ClassAudioService.pipSeenAt = SystemClock.elapsedRealtime()
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // 🎨 small window → dark background (same colour as the card), so phones that
+        // resize the window late (Oppo / Vivo) never show white or the old screen
+        try {
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(
+                    if (isInPictureInPictureMode) android.graphics.Color.parseColor("#0E2F48") else android.graphics.Color.WHITE
+                )
+            )
+        } catch (_: Exception) {}
         try {
             classChannel?.invokeMethod("pipChanged", isInPictureInPictureMode)
         } catch (_: Exception) {}

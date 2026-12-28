@@ -501,7 +501,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                       child: Padding(
                         padding: const EdgeInsets.all(28),
                         child: Text(
-                          'Students\' questions will appear here.\nTap a question to reply only to that student.',
+                          'Students\' questions will appear here.\nTap a question to reply — the whole class sees your answer.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.poppins(
                             color: Colors.black45,
@@ -529,7 +529,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Reply only to ${_replyTo!.fromName}',
+                          'Reply to ${_replyTo!.fromName} • everyone sees it',
                           style: GoogleFonts.poppins(
                             fontSize: 12,
                             color: _navy,
