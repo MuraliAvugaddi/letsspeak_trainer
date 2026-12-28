@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:letsspeak_trainer/Api/Apiend_points.dart';
 import 'package:letsspeak_trainer/Api/api_headers.dart';
 import 'package:letsspeak_trainer/screens/PdfViewerScreen.dart';
+import 'package:letsspeak_trainer/services/trainer_alerts.dart';
 
 /// One lesson PDF uploaded by the admin.
 class _Lesson {
@@ -18,6 +19,10 @@ class _Lesson {
   final String subtitle;
   final String url;
   final int version;
+  final DateTime? updatedAt;
+
+  /// uploaded / changed in the last 3 days → "NEW" on the card
+  bool get isNew => updatedAt != null && DateTime.now().difference(updatedAt!).inDays < 3;
 
   const _Lesson({
     required this.id,
@@ -27,6 +32,7 @@ class _Lesson {
     required this.subtitle,
     required this.url,
     required this.version,
+    this.updatedAt,
   });
 
   factory _Lesson.fromJson(Map j) => _Lesson(
@@ -37,6 +43,7 @@ class _Lesson {
         subtitle: '${j['subtitle'] ?? ''}'.trim(),
         url: '${j['url'] ?? ''}',
         version: int.tryParse('${j['version'] ?? 1}') ?? 1,
+        updatedAt: DateTime.tryParse('${j['updatedAt'] ?? ''}')?.toLocal(),
       );
 }
 
@@ -83,11 +90,25 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
     super.initState();
     _months = _defaultMonths[widget.language]?[_stageKey] ?? 0;
     _load();
+    TrainerAlerts.materialsTick.addListener(_onUploaded); // 📚 admin uploaded → reload by itself
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    TrainerAlerts.materialsTick.removeListener(_onUploaded);
+    super.dispose();
+  }
+
+  // the admin uploaded / changed a lesson → quiet reload (the list stays on screen)
+  void _onUploaded() {
+    if (mounted) _load(quiet: true);
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!mounted) return;
+    final before = _lessons.length;
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = '';
     });
     try {
@@ -115,6 +136,13 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
         ..sort((a, b) => a.month != b.month ? a.month.compareTo(b.month) : a.day.compareTo(b.day));
 
       if (!mounted) return;
+      if (quiet && list.length > before) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text('📚 New lesson added for ${_stageTitle()}'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ));
+      }
       setState(() {
         _lessons = list;
         _loading = false;
@@ -131,7 +159,8 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load materials. Check your internet and try again.';
+        // a quiet reload failed → keep showing the list we have
+        if (!quiet || _lessons.isEmpty) _error = 'Could not load materials. Check your internet and try again.';
       });
     }
   }
@@ -188,7 +217,7 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
             ),
             IconButton(
               tooltip: 'Refresh',
-              onPressed: _loading ? null : _load,
+              onPressed: _loading ? null : () => _load(),
               icon: const Icon(Icons.refresh_rounded, color: Colors.white),
             ),
           ],
@@ -204,7 +233,7 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
         ),
         child: RefreshIndicator(
           color: navy,
-          onRefresh: _load,
+          onRefresh: () => _load(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
@@ -368,6 +397,13 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (l.isNew)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(color: const Color(0xFF16A66A), borderRadius: BorderRadius.circular(6)),
+                          child: Text('NEW', style: GoogleFonts.poppins(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800)),
+                        ),
                       Text(title.replaceAll('🔴', '').trim(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -402,7 +438,7 @@ class _ServerMaterialsViewState extends State<ServerMaterialsView> {
               style: GoogleFonts.poppins(color: deepNavy, fontSize: 13, fontWeight: FontWeight.w500)),
           if (retry) ...[
             const SizedBox(height: 12),
-            TextButton(onPressed: _load, child: const Text('Try again')),
+            TextButton(onPressed: () => _load(), child: const Text('Try again')),
           ],
         ],
       ),

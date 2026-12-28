@@ -234,6 +234,48 @@ class ClassroomController {
   bool chatOpen = false;
   StreamSubscription<ClassSignal>? _signalSub;
 
+  // 🔔 sound when a student joins / leaves (trainer can switch it off — remembered)
+  final RxBool joinSounds = ((GetStorage().read('join_sounds') ?? true) == true).obs;
+  StreamSubscription<PeopleChange>? _peopleSub;
+  final List<PeopleChange> _peopleBuf = [];
+  Timer? _peopleTimer;
+
+  void toggleJoinSounds() {
+    joinSounds.value = !joinSounds.value;
+    GetStorage().write('join_sounds', joinSounds.value);
+  }
+
+  /// Many students join at 5:30 → ONE beep + one line ("Ravi + 12 more joined")
+  void _onPeople(PeopleChange p) {
+    _peopleBuf.add(p);
+    _peopleTimer ??= Timer(const Duration(milliseconds: 1500), _flushPeople);
+  }
+
+  void _flushPeople() {
+    _peopleTimer = null;
+    if (_peopleBuf.isEmpty) return;
+    final joined = _peopleBuf.where((e) => e.joined).toList();
+    final left = _peopleBuf.where((e) => !e.joined).toList();
+    _peopleBuf.clear();
+    if (!joinSounds.value || call == null) return;
+    String line(List<PeopleChange> l, String verb) =>
+        l.isEmpty ? '' : (l.length == 1 ? '${l.first.name} $verb' : '${l.first.name} + ${l.length - 1} more $verb');
+    final text = [line(joined, 'joined'), line(left, 'left')].where((t) => t.isNotEmpty).join(' • ');
+    unawaited(ClassBeep.play(joined.isNotEmpty));
+    try {
+      if (Get.isSnackbarOpen) Get.closeAllSnackbars();
+      Get.rawSnackbar(
+        message: text,
+        icon: Icon(joined.isNotEmpty ? Icons.login_rounded : Icons.logout_rounded, color: Colors.white),
+        backgroundColor: joined.isNotEmpty ? const Color(0xFF16A66A) : const Color(0xFF6B7280),
+        duration: const Duration(seconds: 2),
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        borderRadius: 12,
+      );
+    } catch (_) {}
+  }
+
   final Rxn<PracticeEntry> current = Rxn<PracticeEntry>();
   final RxList<PracticeEntry> queue = <PracticeEntry>[].obs; // waiting (current not included)
   final RxList<PracticeEntry> done = <PracticeEntry>[].obs; // practiced in this round
@@ -347,6 +389,9 @@ class ClassroomController {
     unreadMessages.value = 0;
     _signalSub?.cancel();
     _signalSub = call.signals.listen(_onSignal);
+    _peopleSub?.cancel();
+    _peopleBuf.clear();
+    _peopleSub = call.peopleChanges.listen(_onPeople); // 🔔 joined / left
 
     _publishNow(); // fresh class: mics open, no practice
     loadPracticedToday();
@@ -397,6 +442,11 @@ class ClassroomController {
     _stateSub = null;
     _signalSub?.cancel();
     _signalSub = null;
+    _peopleSub?.cancel();
+    _peopleSub = null;
+    _peopleTimer?.cancel();
+    _peopleTimer = null;
+    _peopleBuf.clear();
     hands.clear();
     _publishTimer?.cancel();
     _visitorTimer?.cancel();
@@ -1724,6 +1774,33 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
   }
 
   /// Section B's trainer is back → ends the merge, students go back to B
+  /// "Stage 1 E1 is merged into Stage 1 E2 — join that class and teach together?"
+  Future<bool?> _askJoinMerged(String into, String message) {
+    final label = into.isEmpty
+        ? 'the merged class'
+        : (into.length == 1 ? StreamNames.of(into) : into);
+    return Get.dialog<bool>(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Your class is merged', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: brandNavy)),
+        content: Text(
+          'Your students are in $label\'s class today.\n\nYou can join that class and teach together — you can speak and help. Your own class stays closed.',
+          style: GoogleFonts.poppins(fontSize: 13, height: 1.45, color: const Color(0xff4B5E70)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: brandNavy, foregroundColor: Colors.white),
+            onPressed: () => Get.back(result: true),
+            icon: const Icon(Icons.group_add_rounded, size: 18),
+            label: Text('Join $label'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _unmergeMine() async {
     final id = _mergeId;
     final host = _mergedIntoHost;
@@ -1927,7 +2004,9 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     }
   }
 
-  Future<void> _startTeacherAudioBroadcast() async {
+  /// [joinMerged] = this trainer's class is merged into another class today →
+  /// join THAT class and teach together (speak + help). Their own class is not opened.
+  Future<void> _startTeacherAudioBroadcast({bool joinMerged = false}) async {
     if (isStartingBroadcast) return;
     setState(() => isStartingBroadcast = true);
     final String language =
@@ -1961,7 +2040,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       // In parallel: Stream client (usually already ready) + server creates today's class
       final results = await Future.wait<Object>([
         StreamManager.clientFor(userId: teacherId, userName: teacherName),
-        _prepareCallOnServer(language, stage, section, type: club ? 'club' : 'class'),
+        _prepareCallOnServer(language, stage, section, type: club ? 'club' : 'class', joinMerged: joinMerged),
       ]);
       final client = results[0] as StreamVideo;
       final callId = results[1] as String;
@@ -2013,7 +2092,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           stage: stage,
         ),
       );
-      if (!club) unawaited(_publishLiveLink(callId, language, stage, section));
+      // joined another class (merged) → never overwrite that class's link
+      if (!club && !joinMerged) unawaited(_publishLiveLink(callId, language, stage, section));
 
       GlobalAudioOverlayController.removeOverlay();
 
@@ -2030,6 +2110,19 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           },
         ),
       );
+    } on _MergedClass catch (m) {
+      // 👥 class merged today → join the host class and teach together?
+      if (mounted) setState(() => isStartingBroadcast = false);
+      if (!joinMerged && m.canJoin) {
+        final go = await _askJoinMerged(m.into, m.message);
+        if (go == true) {
+          await _startTeacherAudioBroadcast(joinMerged: true);
+        }
+      } else {
+        Get.snackbar("Class merged", m.message,
+            backgroundColor: brandNavy, colorText: Colors.white, margin: const EdgeInsets.all(14), duration: const Duration(seconds: 8));
+      }
+      return;
     } catch (e) {
       var msg = e.toString().replaceFirst('Exception: ', '');
       if (RegExp(r'SocketException|Failed host lookup|ClientException|TimeoutException|Connection (reset|closed|refused)',
@@ -2057,6 +2150,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     String stage,
     String section, {
     String type = 'class',
+    bool joinMerged = false,
   }) async {
     final teacherId =
         (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '').toString();
@@ -2074,6 +2168,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 "stage": stage,
                 "section": section,
                 "type": type,
+                if (joinMerged) "joinMerged": true, // 👥 teach together in the merged class
               }),
             )
             .timeout(const Duration(seconds: 25));
@@ -2105,7 +2200,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     }
     if (data is Map && data['merged'] == true) {
       fetchAssignedStudentsSilent(); // show the "merged" card
-      throw Exception((data['error'] ?? 'Your stream is merged into another stream today.').toString());
+      throw _MergedClass(
+        (data['error'] ?? 'Your class is merged into another class today.').toString(),
+        (data['mergedInto'] ?? '').toString(),
+        data['canJoinMerged'] == true,
+      );
     }
     throw Exception(
       "Server could not create the class: ${data['error'] ?? res.statusCode}",
@@ -2507,6 +2606,25 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             ],
           ),
           const SizedBox(height: 18),
+          // 👥 join the class your students are in today and teach together
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: OutlinedButton.icon(
+              onPressed: isStartingBroadcast ? null : () => _startTeacherAudioBroadcast(joinMerged: true),
+              icon: isStartingBroadcast
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.group_add_rounded),
+              label: Text('Join ${_secLabel(host)} class — teach together',
+                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: brandNavy,
+                side: const BorderSide(color: brandNavy, width: 1.4),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             height: 50,
@@ -4389,6 +4507,7 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         ],
       ),
       actions: [
+        JoinSoundAction(cc: cc), // 🔔 sound when a student joins / leaves
         ClassChatAction(cc: cc), // 💬 student questions
         Obx(() {
           final n = cc.otherBatch.length;
@@ -6898,4 +7017,14 @@ class _ElapsedState extends State<_Elapsed> {
         : '${two(d.inMinutes)}:${two(d.inSeconds % 60)}';
     return Text(text, style: widget.style);
   }
+}
+
+/// 👥 prepare-call said: this trainer's class is merged into another class today
+class _MergedClass implements Exception {
+  final String message;
+  final String into; // "B" (stream) / "Stage 1" / "Stage 1 • E1 (online)"
+  final bool canJoin;
+  const _MergedClass(this.message, this.into, this.canJoin);
+  @override
+  String toString() => message;
 }

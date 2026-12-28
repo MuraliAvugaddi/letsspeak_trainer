@@ -289,6 +289,36 @@ Future<void> showClassHandsSheet(BuildContext context, ClassroomController cc) {
 }
 
 // -------------------------------------------------------------------------
+// 🔔 Top-bar button: sound when a student joins / leaves (ON / OFF, remembered)
+// -------------------------------------------------------------------------
+class JoinSoundAction extends StatelessWidget {
+  final ClassroomController cc;
+  const JoinSoundAction({super.key, required this.cc});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final on = cc.joinSounds.value;
+      return IconButton(
+        tooltip: on ? 'Join / leave sound ON' : 'Join / leave sound OFF',
+        onPressed: () {
+          cc.toggleJoinSounds();
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(cc.joinSounds.value
+                ? '🔔 You will hear a beep when a student joins or leaves'
+                : '🔕 No beep when students join or leave'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ));
+        },
+        icon: Icon(on ? Icons.notifications_active_rounded : Icons.notifications_off_outlined, size: 22),
+      );
+    });
+  }
+}
+
+// -------------------------------------------------------------------------
 // 💬 Top-bar button with unread badge
 // -------------------------------------------------------------------------
 class ClassChatAction extends StatelessWidget {

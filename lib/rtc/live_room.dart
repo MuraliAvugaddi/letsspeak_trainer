@@ -220,6 +220,18 @@ class ClassPip {
   }
 }
 
+/// 🔔 short beep: student joined (2 high) / left (1 low) — mixes with the class sound
+class ClassBeep {
+  static Future<void> play(bool joined) => _Native.beep(joined);
+}
+
+/// 🔔 a student joined (joined = true) or left the class
+class PeopleChange {
+  final String name;
+  final bool joined;
+  const PeopleChange(this.name, this.joined);
+}
+
 class _Native {
   static const MethodChannel _ch = MethodChannel('letsspeak/class_service');
   static bool _on = false;
@@ -246,6 +258,20 @@ class _Native {
     if (!_isAndroid || !_on) return;
     try {
       await _ch.invokeMethod('micReady');
+    } catch (_) {}
+  }
+
+  /// 🔔 short beep on the call sound: student joined (2 high) / left (1 low)
+  static Future<void> beep(bool joined) async {
+    if (!_isAndroid) {
+      // web / other: the system click (soft, never stops the class sound)
+      try {
+        await SystemSound.play(SystemSoundType.click);
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _ch.invokeMethod('beep', {'joined': joined});
     } catch (_) {}
   }
 
@@ -789,6 +815,10 @@ class Call {
   /// How long we keep trying before we give up ("connection was lost")
   static const Duration _giveUpAfter = Duration(minutes: 3);
 
+  // 🔔 a student joined / left (never the trainer, never a watching admin)
+  final StreamController<PeopleChange> _people = StreamController<PeopleChange>.broadcast();
+  Stream<PeopleChange> get peopleChanges => _people.stream;
+
   // ✋ raise hand + class messages
   final StreamController<ClassSignal> _signals =
       StreamController<ClassSignal>.broadcast();
@@ -989,6 +1019,14 @@ class Call {
 
   void _onRoomEvent(lk.Room room, lk.RoomEvent event) {
     if (room != _room) return; // old room after a rejoin
+    if ((event is lk.ParticipantConnectedEvent || event is lk.ParticipantDisconnectedEvent) && !_people.isClosed) {
+      final p = event is lk.ParticipantConnectedEvent
+          ? event.participant
+          : (event as lk.ParticipantDisconnectedEvent).participant;
+      if (!_secret(p) && !_isStaffMeta(p.metadata)) {
+        _people.add(PeopleChange(p.name.isEmpty ? 'A student' : p.name, event is lk.ParticipantConnectedEvent));
+      }
+    }
     if (event is lk.DataReceivedEvent) {
       _onData(event);
       return;

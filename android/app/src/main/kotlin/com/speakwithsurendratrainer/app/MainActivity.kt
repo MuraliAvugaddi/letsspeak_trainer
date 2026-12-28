@@ -14,6 +14,7 @@ import android.content.res.Configuration
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRecorder
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
@@ -154,6 +155,17 @@ class MainActivity : FlutterActivity() {
                         // 🎤 clean our own mic (room noise / far voices pushed down between words)
                         VoiceGate.enabled = call.argument<Boolean>("on") != false
                         result.success(VoiceGate.install())
+                    }
+                    "beep" -> {
+                        // 🔔 student joined (two short high beeps) / left (one low beep)
+                        //    played on the CALL stream → mixes with the class sound, never stops it
+                        try {
+                            val joined = call.argument<Boolean>("joined") != false
+                            val tg = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70)
+                            tg.startTone(if (joined) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_NACK, if (joined) 220 else 260)
+                            android.os.Handler(mainLooper).postDelayed({ try { tg.release() } catch (_: Exception) {} }, 600)
+                        } catch (_: Exception) {}
+                        result.success(true)
                     }
                     "outputs" -> result.success(soundDevices())
                     "callState" -> result.success(callState(call.argument<Boolean>("micOn") == true))

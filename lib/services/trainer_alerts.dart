@@ -30,6 +30,8 @@ class TrainerAlerts {
   /// 📝 Promotions changed (admin approved / said no, or I sent from another device)
   /// → the Promotions screen reloads by itself
   static final ValueNotifier<int> promotionsTick = ValueNotifier<int>(0);
+  // 📚 admin uploaded / changed study material → the materials screen reloads by itself
+  static final ValueNotifier<int> materialsTick = ValueNotifier<int>(0);
 
   static IO.Socket? _socket;
   static String _who = '';
@@ -73,7 +75,11 @@ class TrainerAlerts {
         'promotion_update',
         (_) => promotionsTick.value++,
       ); // 📝 admin decided
-      s.onReconnect((_) => promotionsTick.value++); // back online → fresh list
+      s.on('materials_updated', (_) => materialsTick.value++); // 📚 new lesson PDF
+      s.onReconnect((_) {
+        promotionsTick.value++; // back online → fresh list
+        materialsTick.value++;
+      });
       _socket = s;
     } catch (e) {
       debugPrint('Trainer alerts socket error: $e');
