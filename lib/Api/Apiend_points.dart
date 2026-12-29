@@ -7,12 +7,12 @@ class ApiEndpoints {
   // Note: Uses 'http' instead of 'https' because local Node servers do not use SSL by default.
   //static const String baseUrl = "http://192.168.31.90:5001/api";
 
-  //static const String baseUrl = "http://10.248.251.33:5001/api";
+  //static const String baseUrl = "http://192.168.31.90:5001/api";
   // 🚀 PRODUCTION (Render): uncomment this and comment the LOCAL line above
   // static const String baseUrl = "https://lets-talk-backend-o06t.onrender.com/api";
 
   // 🌐 ALTERNATIVE DOMAIN:
-  static const String baseUrl = "https://api.letsspeakglobal.com/api";
+ static const String baseUrl = "https://api.letsspeakglobal.com/api";
 
   // =====================================================
   // Auth Endpoints

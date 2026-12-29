@@ -4,6 +4,7 @@ import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:letsspeak_trainer/screens/PdfViewerScreen.dart';
 import 'package:letsspeak_trainer/screens/server_materials_view.dart';
+import 'package:letsspeak_trainer/services/server_lessons.dart'; // 📚 admin re-uploads replace their own day
 
 class TeacherMaterialsScreen extends StatelessWidget {
   final Map<String, dynamic> teacherData;
@@ -353,13 +354,20 @@ class TeacherMaterialsScreen extends StatelessWidget {
           ),
           body: assignedFiles.isEmpty
               ? _buildEmptyState(assignedStageKey)
-              : _buildMaterialsBody(
-                  context,
-                  assignedFiles,
-                  stageFolder,
-                  assignedStageKey,
-                  isDesktop,
-                  isTablet,
+              // 📚 same as students: an admin re-upload opens in its OWN day,
+              //    days the app doesn't have come below as "More lessons"
+              : LiveLessons(
+                  language: langKey,
+                  stageKey: 'stage$stageNumber',
+                  builder: (context, byDay) => _buildMaterialsBody(
+                    context,
+                    assignedFiles,
+                    stageFolder,
+                    assignedStageKey,
+                    isDesktop,
+                    isTablet,
+                    byDay,
+                  ),
                 ),
         );
       },
@@ -441,7 +449,13 @@ class TeacherMaterialsScreen extends StatelessWidget {
     String stage,
     bool isDesktop,
     bool isTablet,
+    Map<int, ServerLesson> byDay,
   ) {
+    // days the app already has → those cards open the new PDF if uploaded
+    final builtInDays = files.map((f) => int.tryParse(_extractDayNumber(f)) ?? 0).toSet();
+    final extra = byDay.values.where((l) => !builtInDays.contains(l.day)).toList()
+      ..sort((a, b) => a.day.compareTo(b.day));
+    final hPad = isDesktop ? 40.0 : 18.0;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -461,20 +475,50 @@ class TeacherMaterialsScreen extends StatelessWidget {
                 isDesktop ? 40 : 18,
                 18,
               ),
-              child: _buildWelcomeHeader(stage, files.length, isDesktop),
+              child: _buildWelcomeHeader(stage, files.length + extra.length, isDesktop),
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              isDesktop ? 40 : 18,
-              0,
-              isDesktop ? 40 : 18,
-              30,
-            ),
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, extra.isEmpty ? 30 : 8),
             sliver: isDesktop || isTablet
-                ? _buildGrid(context, files, stageFolder, isDesktop)
-                : _buildMobileList(context, files, stageFolder),
+                ? _buildGrid(context, files, stageFolder, isDesktop, byDay)
+                : _buildMobileList(context, files, stageFolder, byDay),
           ),
+          // ➕ lessons the admin added that the app doesn't have
+          if (extra.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.library_add_rounded, color: navy, size: 18),
+                    const SizedBox(width: 6),
+                    Text('More lessons',
+                        style: GoogleFonts.poppins(color: deepNavy, fontSize: 14, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 6),
+                    Text('${extra.length}',
+                        style: GoogleFonts.poppins(color: navy.withValues(alpha: .6), fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 30),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    final l = extra[i];
+                    final name = l.title.isEmpty ? 'Day-${l.day}' : 'Day-${l.day} ${l.title}';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _buildMaterialCard(context, name, i, stageFolder, isDesktop, l),
+                    );
+                  },
+                  childCount: extra.length,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -526,6 +570,7 @@ class TeacherMaterialsScreen extends StatelessWidget {
     List<String> files,
     String stageFolder,
     bool isDesktop,
+    Map<int, ServerLesson> byDay,
   ) {
     return SliverGrid(
       delegate: SliverChildBuilderDelegate((context, index) {
@@ -535,6 +580,7 @@ class TeacherMaterialsScreen extends StatelessWidget {
           index,
           stageFolder,
           isDesktop,
+          byDay[int.tryParse(_extractDayNumber(files[index])) ?? 0],
         );
       }, childCount: files.length),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -550,6 +596,7 @@ class TeacherMaterialsScreen extends StatelessWidget {
     BuildContext context,
     List<String> files,
     String stageFolder,
+    Map<int, ServerLesson> byDay,
   ) {
     return SliverList(
       delegate: SliverChildBuilderDelegate((context, index) {
@@ -561,6 +608,7 @@ class TeacherMaterialsScreen extends StatelessWidget {
             index,
             stageFolder,
             false,
+            byDay[int.tryParse(_extractDayNumber(files[index])) ?? 0],
           ),
         );
       }, childCount: files.length),
@@ -572,16 +620,20 @@ class TeacherMaterialsScreen extends StatelessWidget {
     String fileName,
     int index,
     String stageFolder,
-    bool isDesktop,
-  ) {
+    bool isDesktop, [
+    ServerLesson? server, // 📚 admin uploaded this day → open the new PDF
+  ]) {
     final bool isPractice =
         fileName.contains('🔴') || fileName.toLowerCase().contains('practice');
-    final bool isDemo =
-        fileName.toLowerCase().contains('demo') ||
-        fileName.toLowerCase().contains('orientation');
+    // a demo day the admin uploaded a PDF for → open the PDF (no dialog)
+    final bool isDemo = server == null &&
+        (fileName.toLowerCase().contains('demo') ||
+            fileName.toLowerCase().contains('orientation'));
 
-    final String cleanTitle = fileName.replaceAll('🔴', '').trim();
     final String dayNumber = _extractDayNumber(fileName);
+    final String cleanTitle = server != null && server.title.isNotEmpty
+        ? 'Day-$dayNumber ${server.title}'
+        : fileName.replaceAll('🔴', '').trim();
 
     return Material(
       color: Colors.transparent,
@@ -635,6 +687,17 @@ class TeacherMaterialsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+            );
+          } else if (server != null) {
+            // 📥 the admin's PDF (saved on the phone after the first open)
+            Get.to(
+              () => PdfViewerScreen(
+                fileName: cleanTitle,
+                stageFolder: stageFolder,
+                url: server.url,
+                version: server.version,
+                lessonId: server.id,
               ),
             );
           } else {
@@ -720,6 +783,24 @@ class TeacherMaterialsScreen extends StatelessWidget {
                           height: 1.35,
                         ),
                       ),
+                      if (server != null) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: teal.withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            server.isFresh ? 'NEW • from admin' : 'UPDATED by admin',
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFF138A8A),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

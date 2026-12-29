@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:letsspeak_trainer/screens/web_pdf_viewer.dart'; // 🌐 laptop: same reader as the student website
 import 'package:flutter_pdfview/flutter_pdfview.dart';
+import 'package:get/get.dart'; // Obx: live download progress
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
@@ -174,6 +175,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         });
         return;
       }
+      // download stopped (no internet for 20 s) → say so now, don't wait again
+      setState(() {
+        errorMessage = 'Could not download this PDF.\n\nYour internet is slow or off. Tap Try again.';
+        isLoading = false;
+      });
+      return;
     }
     try {
       final dir = await getApplicationSupportDirectory();
@@ -547,23 +554,30 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
               const SizedBox(height: 7),
 
-              Text(
-                'Preparing your learning document...',
-                textAlign: TextAlign.center,
-
-                style: GoogleFonts.poppins(
-                  color: navy.withValues(alpha: 0.58),
-
-                  fontSize: 12,
-
-                  height: 1.5,
-                ),
-              ),
+              // 📥 real download progress (admin PDFs) — not a frozen bar
+              Obx(() {
+                final id = widget.lessonId ?? '';
+                final p = id.isEmpty ? null : MaterialCache.progress[id];
+                final size = id.isEmpty ? null : MaterialCache.sizeText[id];
+                return Text(
+                  p == null
+                      ? 'Preparing your learning document...'
+                      : p < 0
+                          ? 'Downloading… ${size ?? ''}\nSaved on your phone after this.'
+                          : 'Downloading ${(p * 100).toStringAsFixed(0)}%  •  ${size ?? ''}\nSaved on your phone after this.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    color: navy.withValues(alpha: 0.58),
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                );
+              }),
 
               const SizedBox(height: 20),
 
               // ==================================================
-              // BRAND LOADING BAR
+              // BRAND LOADING BAR (moves with the download)
               // ==================================================
               Container(
                 height: 5,
@@ -575,10 +589,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
 
-                child: FractionallySizedBox(
+                child: Obx(() => FractionallySizedBox(
                   alignment: Alignment.centerLeft,
 
-                  widthFactor: 0.55,
+                  widthFactor: (() {
+                    final p = MaterialCache.progress[widget.lessonId ?? ''];
+                    return p == null || p < 0 ? 0.55 : p.clamp(0.05, 1.0).toDouble();
+                  })(),
 
                   child: Container(
                     decoration: BoxDecoration(
@@ -587,7 +604,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                ),
+                )),
               ),
             ],
           ),

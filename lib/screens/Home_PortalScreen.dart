@@ -1040,7 +1040,9 @@ class FloatingTrainerPiPWidget extends StatefulWidget {
 class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
   // 🚀 position lives in a ValueNotifier → dragging moves ONLY the pill,
   // the pill content is not rebuilt on every finger move (that made it slow)
-  final ValueNotifier<Offset> _pos = ValueNotifier<Offset>(const Offset(20, 100));
+  final ValueNotifier<Offset> _pos = ValueNotifier<Offset>(
+    const Offset(20, 100),
+  );
 
   @override
   void dispose() {
@@ -1074,11 +1076,19 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
   }
 
   /// ⤢ open the full live class screen again
-  void _openFull(dynamic call, Map<String, dynamic> teacherData, List<dynamic>? students) {
+  void _openFull(
+    dynamic call,
+    Map<String, dynamic> teacherData,
+    List<dynamic>? students,
+  ) {
     GlobalAudioOverlayController.removeOverlay();
     final String lang = teacherData['language']?.toString() ?? 'English';
-    final String stg = (teacherData['teacherStage'] ?? teacherData['stage'] ?? 'stage1').toString();
-    final String sec = (teacherData['teacherSection'] ?? teacherData['section'] ?? 'a').toString();
+    final String stg =
+        (teacherData['teacherStage'] ?? teacherData['stage'] ?? 'stage1')
+            .toString();
+    final String sec =
+        (teacherData['teacherSection'] ?? teacherData['section'] ?? 'a')
+            .toString();
     Get.to(
       () => TeacherBroadcastScreen(
         call: call,
@@ -1113,8 +1123,13 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
     // keep the pill inside the screen
     final double maxL = (size.width - w - 8) < 8 ? 8.0 : size.width - w - 8;
     final double minT = pad.top + 8;
-    final double maxT = (size.height - h - pad.bottom - 80) < minT ? minT : size.height - h - pad.bottom - 80;
-    Offset keepIn(Offset o) => Offset(o.dx.clamp(8.0, maxL).toDouble(), o.dy.clamp(minT, maxT).toDouble());
+    final double maxT = (size.height - h - pad.bottom - 80) < minT
+        ? minT
+        : size.height - h - pad.bottom - 80;
+    Offset keepIn(Offset o) => Offset(
+      o.dx.clamp(8.0, maxL).toDouble(),
+      o.dy.clamp(minT, maxT).toDouble(),
+    );
 
     // built ONCE per real change (speaker / mute / count) — not per drag frame
     final Widget pill = RepaintBoundary(
@@ -1127,16 +1142,27 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
             stream: call.state.asStream(),
             initialData: call.state.value, // no empty flash
             builder: (context, snapshot) {
-              final rawParticipants = (snapshot.data ?? call.state.value).callParticipants;
+              final rawParticipants =
+                  (snapshot.data ?? call.state.value).callParticipants;
               final seenIds = <String>{};
-              final participants = rawParticipants.where((p) => seenIds.add(p.userId)).toList();
+              final participants = rawParticipants
+                  .where((p) => seenIds.add(p.userId))
+                  .toList();
 
-              final me = participants.firstWhereOrNull((p) => p.userId == teacherId);
+              final me = participants.firstWhereOrNull(
+                (p) => p.userId == teacherId,
+              );
               final bool isMuted = me != null ? !me.isAudioEnabled : false;
-              final speaker = participants.firstWhereOrNull((p) => p.isSpeaking);
-              final bool meSpeaking = speaker != null && (speaker.isStaff || speaker.userId == teacherId);
+              final speaker = participants.firstWhereOrNull(
+                (p) => p.isSpeaking,
+              );
+              final bool meSpeaking =
+                  speaker != null &&
+                  (speaker.isStaff || speaker.userId == teacherId);
               final int studentCount = participants
-                  .where((p) => !p.roles.contains('admin') && p.userId != teacherId)
+                  .where(
+                    (p) => !p.roles.contains('admin') && p.userId != teacherId,
+                  )
                   .length;
 
               final cc = ClassroomController.instance;
@@ -1152,9 +1178,18 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(h / 2),
-                  border: Border.all(color: speaker != null ? teal : Colors.white.withOpacity(.18), width: 1.5),
+                  border: Border.all(
+                    color: speaker != null
+                        ? teal
+                        : Colors.white.withOpacity(.18),
+                    width: 1.5,
+                  ),
                   boxShadow: [
-                    BoxShadow(color: navy.withOpacity(.30), blurRadius: 16, offset: const Offset(0, 6)),
+                    BoxShadow(
+                      color: navy.withOpacity(.30),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
                   ],
                 ),
                 child: Row(
@@ -1165,15 +1200,27 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
                       height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: speaker != null && !meSpeaking ? teal : Colors.white.withOpacity(.14),
+                        color: speaker != null && !meSpeaking
+                            ? teal
+                            : Colors.white.withOpacity(.14),
                         shape: BoxShape.circle,
                       ),
                       child: meSpeaking
                           ? const TrainerLogoAvatar(radius: 18)
                           : speaker != null
-                              ? Text(_participantInitial(_speakerName(speaker)),
-                                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))
-                              : const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 20),
+                          ? Text(
+                              _participantInitial(_speakerName(speaker)),
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.graphic_eq_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                     ),
                     const SizedBox(width: 8),
                     // middle: LIVE • count, then speaker / practice / tap hint
@@ -1187,36 +1234,61 @@ class _FloatingTrainerPiPWidgetState extends State<FloatingTrainerPiPWidget> {
                               Container(
                                 width: 7,
                                 height: 7,
-                                decoration: const BoxDecoration(color: Color(0xFFFF5A5A), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFF5A5A),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                               const SizedBox(width: 4),
-                              Text('LIVE',
-                                  style: GoogleFonts.poppins(
-                                      color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                              Text(
+                                'LIVE',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .4,
+                                ),
+                              ),
                               const SizedBox(width: 7),
-                              Icon(Icons.people_alt_rounded, size: 12, color: Colors.white.withOpacity(.8)),
+                              Icon(
+                                Icons.people_alt_rounded,
+                                size: 12,
+                                color: Colors.white.withOpacity(.8),
+                              ),
                               const SizedBox(width: 3),
-                              Text('$studentCount',
-                                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                              Text(
+                                '$studentCount',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                           Obx(() {
                             final cur = cc.current.value;
                             final String line = speaker != null
-                                ? (meSpeaking ? 'You are speaking' : _speakerName(speaker))
+                                ? (meSpeaking
+                                      ? 'You are speaking'
+                                      : _speakerName(speaker))
                                 : cur != null
-                                    ? '${cur.name} • practice'
-                                    : cc.micLocked.value
-                                        ? 'Mics locked • tap to open'
-                                        : 'Tap to open class';
+                                ? '${cur.name} • practice'
+                                : cc.micLocked.value
+                                ? 'Mics locked • tap to open'
+                                : 'Tap to open class';
                             return Text(
                               line,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                color: Colors.white.withOpacity(speaker != null ? 1 : .72),
+                                color: Colors.white.withOpacity(
+                                  speaker != null ? 1 : .72,
+                                ),
                                 fontSize: 10.5,
-                                fontWeight: speaker != null ? FontWeight.w700 : FontWeight.w500,
+                                fontWeight: speaker != null
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
                             );
                           }),
@@ -2500,7 +2572,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                       color: Colors.white.withValues(alpha: 0.22),
                     ),
                   ),
-                  child: const Icon(Icons.menu_rounded, color: Colors.white, size: 23),
+                  child: const Icon(
+                    Icons.menu_rounded,
+                    color: Colors.white,
+                    size: 23,
+                  ),
                 ),
               ),
             ),
@@ -4722,7 +4798,9 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
   final ClassroomController cc = ClassroomController.instance;
   final TextEditingController _searchCtrl = TextEditingController();
 
-  int tab = 0; // 0 = Practice, 1 = Students, 2 = ⏰ Attendance (by timing)
+  int tab =
+      1; // 0 = Practice, 1 = Students, 2 = ⏰ Attendance — opens on Students
+  // shown in this order: [ Students | Practice | Attendance ]
   String search = '';
   String studentFilter = 'all'; // all | speaking | mic | practiced | pending
   bool _leaving = false;
@@ -5292,8 +5370,13 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                                     language: widget.language,
                                     stage: widget.stage,
                                     section: widget.section,
-                                    mode: (widget.teacherData['mode'] ?? 'online').toString().toLowerCase(),
-                                    inClassNow: students.map((p) => p.userId).toSet(),
+                                    mode:
+                                        (widget.teacherData['mode'] ?? 'online')
+                                            .toString()
+                                            .toLowerCase(),
+                                    inClassNow: students
+                                        .map((p) => p.userId)
+                                        .toSet(),
                                   ),
                                 ),
                         ),
@@ -5372,7 +5455,8 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       final bool soundOn = cc.joinSounds.value;
       return PopupMenuButton<String>(
         tooltip: 'More',
-        color: Colors.white, // always white (dark-mode phones showed a black menu)
+        color:
+            Colors.white, // always white (dark-mode phones showed a black menu)
         surfaceTintColor: Colors.white,
         elevation: 8,
         offset: const Offset(0, 48),
@@ -5400,9 +5484,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         onSelected: (v) {
           if (v == 'sound') {
             cc.toggleJoinSounds();
-            _toast(cc.joinSounds.value
-                ? '🔔 Beep when a student joins or leaves'
-                : '🔕 No beep when students join or leave');
+            _toast(
+              cc.joinSounds.value
+                  ? '🔔 Beep when a student joins or leaves'
+                  : '🔕 No beep when students join or leave',
+            );
           } else if (v == 'other') {
             _openOtherBatchSheet();
           } else if (v == 'refresh') {
@@ -5412,16 +5498,35 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           }
         },
         itemBuilder: (_) => [
-          _menuItem('sound', soundOn ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
-              'Join / leave beep', soundOn ? 'On' : 'Off', soundOn ? teal : textSecondary),
-          _menuItem('other', Icons.swap_horiz_rounded, 'From another batch', n > 0 ? '$n' : '', amber),
+          _menuItem(
+            'sound',
+            soundOn
+                ? Icons.notifications_active_rounded
+                : Icons.notifications_off_outlined,
+            'Join / leave beep',
+            soundOn ? 'On' : 'Off',
+            soundOn ? teal : textSecondary,
+          ),
+          _menuItem(
+            'other',
+            Icons.swap_horiz_rounded,
+            'From another batch',
+            n > 0 ? '$n' : '',
+            amber,
+          ),
           _menuItem('refresh', Icons.sync_rounded, 'Refresh', '', navy),
         ],
       );
     });
   }
 
-  PopupMenuItem<String> _menuItem(String value, IconData icon, String title, String trailing, Color color) {
+  PopupMenuItem<String> _menuItem(
+    String value,
+    IconData icon,
+    String title,
+    String trailing,
+    Color color,
+  ) {
     return PopupMenuItem<String>(
       value: value,
       child: Row(
@@ -5429,20 +5534,38 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(
+              color: color.withOpacity(.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(title,
-                style: GoogleFonts.poppins(color: textDark, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            child: Text(
+              title,
+              style: GoogleFonts.poppins(
+                color: textDark,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           if (trailing.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(8)),
-              child: Text(trailing,
-                  style: GoogleFonts.poppins(color: color, fontSize: 10.5, fontWeight: FontWeight.w700)),
+              decoration: BoxDecoration(
+                color: color.withOpacity(.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                trailing,
+                style: GoogleFonts.poppins(
+                  color: color,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
         ],
       ),
@@ -5587,19 +5710,32 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
       onTap: _toggleLock,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: c.withOpacity(.12), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(
+          color: c.withOpacity(.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(locked ? Icons.lock_rounded : Icons.mic_rounded, size: 13, color: c),
+            Icon(
+              locked ? Icons.lock_rounded : Icons.mic_rounded,
+              size: 13,
+              color: c,
+            ),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                locked ? (allowed > 0 ? 'Locked • $allowed talk' : 'Mics locked') : 'Mics open',
+                locked
+                    ? (allowed > 0 ? 'Locked • $allowed talk' : 'Mics locked')
+                    : 'Mics open',
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(color: locked ? const Color(0xFF8A6A00) : deepNavy, fontSize: 10.5, fontWeight: FontWeight.w700),
+                style: GoogleFonts.poppins(
+                  color: locked ? const Color(0xFF8A6A00) : deepNavy,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -5657,6 +5793,17 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
         ),
         child: Row(
           children: [
+            // 1st: who is in the class
+            Expanded(
+              child: _tab(
+                1,
+                Icons.groups_rounded,
+                'Students',
+                _tabCount('$studentCount', tab == 1),
+              ),
+            ),
+            const SizedBox(width: 4),
+            // 2nd: speaking practice
             Expanded(
               child: _tab(
                 0,
@@ -5669,15 +5816,6 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                     tab == 0,
                   );
                 }),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _tab(
-                1,
-                Icons.groups_rounded,
-                'Students',
-                _tabCount('$studentCount', tab == 1),
               ),
             ),
             const SizedBox(width: 4),
@@ -5839,7 +5977,11 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       color: teal.withOpacity(.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(Icons.record_voice_over_rounded, color: teal, size: 23),
+                    child: const Icon(
+                      Icons.record_voice_over_rounded,
+                      color: teal,
+                      size: 23,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -5848,11 +5990,18 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                       children: [
                         Text(
                           'Speaking practice',
-                          style: GoogleFonts.poppins(color: textDark, fontSize: 15, fontWeight: FontWeight.w800),
+                          style: GoogleFonts.poppins(
+                            color: textDark,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         Text(
                           'Call students one by one to speak.',
-                          style: GoogleFonts.poppins(color: textSecondary, fontSize: 11),
+                          style: GoogleFonts.poppins(
+                            color: textSecondary,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
