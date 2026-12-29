@@ -1746,6 +1746,8 @@ class Call {
       try {
         final d = jsonDecode(meta);
         if (d is Map && d['role'] == 'admin') return const ['admin'];
+        // 👨‍🏫 a trainer in Sir's special class (may always talk)
+        if (d is Map && d['role'] == 'trainer') return const ['trainer'];
       } catch (_) {}
       return const ['user'];
     }();
