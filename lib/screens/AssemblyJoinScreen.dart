@@ -55,6 +55,7 @@ class _AssemblyJoinScreenState extends State<AssemblyJoinScreen> {
   final Map<String, String> _hands = {}; // ✋ userId → name (students who raised a hand)
   int _tab = 0; // 0 Students • 1 Trainers
   DateTime? _liveSince;
+  DateTime _lastSpoke = DateTime.now(); // 🔇 mic left on but quiet → turned off by itself
 
   String get _userId => (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '').toString();
   String get _userName => (widget.teacherData['name'] ?? 'Trainer').toString();
@@ -211,6 +212,16 @@ class _AssemblyJoinScreenState extends State<AssemblyJoinScreen> {
           backgroundColor: const Color(0xFF0E466D), colorText: Colors.white, snackPosition: SnackPosition.TOP);
       return;
     }
+    // 🔇 1,500 people hear every open mic. A trainer's mic left ON in a noisy room
+    //    sends sound to everyone and fills the audio server → off after 40 s of quiet
+    final meNow = st?.callParticipants.firstWhereOrNull((p) => p.isLocal);
+    if (meNow != null && meNow.isSpeaking) _lastSpoke = DateTime.now();
+    if (_micOn && !_micBusy && DateTime.now().difference(_lastSpoke).inSeconds >= 40) {
+      _lastSpoke = DateTime.now();
+      call?.setMicrophoneEnabled(enabled: false);
+      Get.snackbar('Mic turned off', 'You were quiet for a while. Tap the mic to talk again.',
+          backgroundColor: const Color(0xFF0E466D), colorText: Colors.white, snackPosition: SnackPosition.TOP);
+    }
     // ✋ students who left → their hand goes down
     final here = (call?.state.value.callParticipants ?? const []).map((p) => p.userId).toSet();
     _hands.removeWhere((id, _) => !here.contains(id));
@@ -221,6 +232,7 @@ class _AssemblyJoinScreenState extends State<AssemblyJoinScreen> {
     final c = call;
     if (c == null || _micBusy) return;
     setState(() => _micBusy = true);
+    _lastSpoke = DateTime.now(); // fresh 40 s after turning the mic on
     try {
       await c.setMicrophoneEnabled(enabled: !_micOn);
     } catch (e) {
@@ -505,7 +517,7 @@ class _AssemblyJoinScreenState extends State<AssemblyJoinScreen> {
                     Text(
                       _micOn
                           ? 'Everyone hears you • tap to mute'
-                          : 'Trainers can talk any time — even when Sir mutes the students',
+                          : 'Trainers can talk any time (mic turns off by itself after 40 s of quiet)',
                       style: GoogleFonts.poppins(color: muted, fontSize: 11, height: 1.35),
                     ),
                   ],
