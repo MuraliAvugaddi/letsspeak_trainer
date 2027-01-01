@@ -8,6 +8,7 @@ import 'package:letsspeak_trainer/screens/teacher_attdance.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
 import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
 import 'package:letsspeak_trainer/screens/tech_support.dart'; // 🛠 call / WhatsApp tech support
+import 'package:letsspeak_trainer/screens/TrainerPermissionsScreen.dart'; // 🕐 permissions + 🌴 leaves
 
 // =====================================================================
 // 👤 MY PROFILE (trainer) — compact:
@@ -112,6 +113,8 @@ class TeacherProfileScreen extends StatelessWidget {
                                     children: [
                                       _buildAttendanceRow(),
                                       const SizedBox(height: 12),
+                                      _buildPermissionsRow(),
+                                      const SizedBox(height: 12),
                                       const TechSupportCard(),
                                       const SizedBox(height: 12),
                                       _buildLogoutButton(box),
@@ -130,6 +133,8 @@ class TeacherProfileScreen extends StatelessWidget {
                             _buildClassCard(info),
                             const SizedBox(height: 12),
                             _buildAttendanceRow(),
+                            const SizedBox(height: 12),
+                            _buildPermissionsRow(),
                             const SizedBox(height: 16),
                             _label('Help'),
                             const SizedBox(height: 8),
@@ -502,6 +507,63 @@ class TeacherProfileScreen extends StatelessWidget {
                   color: teal,
                   size: 17,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 🕐 ask for permission (a few hours out) + see my leaves this month
+  Widget _buildPermissionsRow() {
+    const c = Color(0xFF7A5AF8);
+    return Material(
+      color: white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Get.to(() => const TrainerPermissionsScreen()),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: c.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.more_time_rounded, color: c, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Permissions & leaves',
+                      style: GoogleFonts.poppins(color: deepNavy, fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Ask for permission • my hours and leaves',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(color: navy.withValues(alpha: 0.55), fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: c.withValues(alpha: 0.12), shape: BoxShape.circle),
+                child: const Icon(Icons.arrow_forward_rounded, color: c, size: 17),
               ),
             ],
           ),

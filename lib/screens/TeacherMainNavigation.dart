@@ -6,6 +6,7 @@ import 'package:letsspeak_trainer/screens/TrainerInboxScreen.dart';
 import 'package:letsspeak_trainer/screens/club_members_screen.dart';
 import 'package:letsspeak_trainer/services/push_service.dart';
 import 'package:letsspeak_trainer/services/trainer_alerts.dart';
+import 'package:letsspeak_trainer/services/my_shift.dart'; // 🔁 two shifts
 import 'package:letsspeak_trainer/screens/TeacherMaterialsScreen.dart';
 import 'package:letsspeak_trainer/screens/TeacherProfileScreen.dart';
 import 'package:letsspeak_trainer/screens/TeacherTestsScreen.dart';
@@ -49,6 +50,8 @@ class _TeacherMainNavigationState extends State<TeacherMainNavigation> {
   @override
   void initState() {
     super.initState();
+    // 🔁 two shifts: keep my mode / stream up to date (12:00 noon switch)
+    MyShift.attach(widget.teacherData);
 
     _screens = [
       TeacherPortalScreen(teacherData: widget.teacherData),

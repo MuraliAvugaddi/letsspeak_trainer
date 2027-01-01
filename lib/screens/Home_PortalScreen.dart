@@ -25,6 +25,8 @@ import 'package:letsspeak_trainer/screens/TrainerPromotionsScreen.dart'; // 📝
 import 'package:letsspeak_trainer/screens/class_hands_panel.dart';
 import 'package:letsspeak_trainer/screens/club_trainer_panel.dart';
 import 'package:letsspeak_trainer/Api/stream_names.dart'; // 🧩 A → Stream E1
+import 'package:letsspeak_trainer/services/my_shift.dart'; // 🔁 two shifts (online + offline)
+import 'package:letsspeak_trainer/screens/TrainerPermissionsScreen.dart'; // 🕐 permissions + 🌴 leaves
 
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
@@ -262,6 +264,36 @@ class ClassroomController {
   final List<PeopleChange> _peopleBuf = [];
   Timer? _peopleTimer;
 
+  // 👀 manager joined / left from the admin portal (Watch Live)
+  Set<String> _seenWatchers = {};
+  Call? _watchCall;
+
+  void _onWatchers() {
+    final c = _watchCall;
+    if (c == null) return;
+    final now = c.watchers.value.toSet();
+    final joined = now.difference(_seenWatchers);
+    final left = _seenWatchers.difference(now);
+    _seenWatchers = now;
+    if (joined.isEmpty && left.isEmpty) return;
+    final text = [
+      if (joined.isNotEmpty) 'Manager ${joined.join(', ')} joined the class',
+      if (left.isNotEmpty) 'Manager ${left.join(', ')} left',
+    ].join(' • ');
+    try {
+      if (Get.isSnackbarOpen) Get.closeAllSnackbars();
+      Get.rawSnackbar(
+        message: text,
+        icon: const Icon(Icons.visibility_rounded, color: Colors.white),
+        backgroundColor: const Color(0xFF155A88),
+        duration: const Duration(seconds: 3),
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        borderRadius: 12,
+      );
+    } catch (_) {}
+  }
+
   void toggleJoinSounds() {
     joinSounds.value = !joinSounds.value;
     GetStorage().write('join_sounds', joinSounds.value);
@@ -434,6 +466,10 @@ class ClassroomController {
     _peopleSub?.cancel();
     _peopleBuf.clear();
     _peopleSub = call.peopleChanges.listen(_onPeople); // 🔔 joined / left
+    _watchCall?.watchers.removeListener(_onWatchers);
+    _watchCall = call;
+    _seenWatchers = call.watchers.value.toSet();
+    call.watchers.addListener(_onWatchers); // 👀 manager joined
 
     _publishNow(); // fresh class: mics open, no practice
     loadPracticedToday();
@@ -486,6 +522,9 @@ class ClassroomController {
     _signalSub = null;
     _peopleSub?.cancel();
     _peopleSub = null;
+    _watchCall?.watchers.removeListener(_onWatchers);
+    _watchCall = null;
+    _seenWatchers = {};
     _peopleTimer?.cancel();
     _peopleTimer = null;
     _peopleBuf.clear();
@@ -1453,7 +1492,10 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     fetchAssignedStudentsSilent();
+    _loadOneToOne(); // 👤 1:1 trainer: today's students
     _initSocket();
+    // 🔁 two shifts: 12:00 noon → online ↔ offline → reload my students + screen
+    MyShift.version.addListener(_onMyShift);
 
     // ⚡ Get the class token + Stream connection ready now, so "Start live
     // audio class" only has to join (saves several seconds).
@@ -1465,18 +1507,86 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     );
     _fetchClassMode();
 
-    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (t) {
       fetchAssignedStudentsSilent();
       _fetchClassMode();
+      if (t.tick % 6 == 0) _loadOneToOne(); // 👤 every minute: now / later / done
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    MyShift.version.removeListener(_onMyShift);
     _pollingTimer?.cancel();
     _ioSocket?.dispose();
     super.dispose();
+  }
+
+  void _onMyShift() {
+    if (!mounted) return;
+    setState(() {
+      allAssignedStudents = [];
+    });
+    fetchAssignedStudentsSilent();
+  }
+
+  /// 🔁 "Two shifts today" card: which shift is now + the rule for marking attendance
+  Widget _twoShiftCard() {
+    final now = MyShift.shiftNow;
+    final stream = StreamNames.short(MyShift.section);
+    String what(String m) => m == 'online' ? 'Online ${stream.isEmpty ? '' : stream}'.trim() : 'Offline';
+    String rule(String shift, String m) => shift == 'morning'
+        ? (m == 'online' ? 'Join the class by 5:25 AM' : 'GPS check-in by 5:20 AM')
+        : (m == 'online' ? 'Join the class by 3:25 PM' : 'GPS check-in by 3:20 PM');
+    Widget row(String key, String emoji, String name, String time, String m) {
+      final isNow = key == now;
+      final c = m == 'online' ? accentGreen : const Color(0xffE9A23B);
+      return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isNow ? brandNavy.withValues(alpha: 0.06) : surfaceColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: isNow ? brandNavy.withValues(alpha: 0.45) : const Color(0xffDCE7EF)),
+        ),
+        child: Row(children: [
+          Text(emoji, style: const TextStyle(fontSize: 20)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$name • $time',
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w800, color: textPrimary)),
+              Text(rule(key, m), style: GoogleFonts.poppins(fontSize: 11, color: textSecondary)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+            child: Text(isNow ? '${what(m)} • NOW' : what(m),
+                style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w800, color: c)),
+          ),
+        ]),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xffDCE7EF)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('🔁 You have two shifts today',
+            style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w800, color: textPrimary)),
+        Text('The app changes online ↔ offline by itself at 12:00 noon.',
+            style: GoogleFonts.poppins(fontSize: 11, color: textSecondary)),
+        row('morning', '🌅', 'Morning', '5:30 AM – 12:00 PM', MyShift.morningMode),
+        row('afternoon', '🌇', 'Afternoon', '3:30 PM – 8:00 PM', MyShift.afternoonMode),
+      ]),
+    );
   }
 
   @override
@@ -1484,6 +1594,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     if (state == AppLifecycleState.resumed) {
       fetchAssignedStudentsSilent();
       _fetchClassMode();
+      MyShift.sync(); // 🔁 maybe my shift changed while the app was closed
     }
   }
 
@@ -1537,6 +1648,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       _ioSocket?.on('permissions_updated', (_) {
         fetchAssignedStudentsSilent();
       });
+      // 🔁 server switched my shift (12:00 noon / midnight) or the manager changed it
+      _ioSocket?.on('shift_changed', (_) => MyShift.sync());
 
       _ioSocket?.on('student_update', (_) {
         fetchAssignedStudentsSilent();
@@ -1675,6 +1788,107 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       'hindi';
 
   /// 🗣 club trainer (Section = "Club"): runs the stage club instead of a section class
+  // 👤 1:1 trainer: one student at a time, each at his own time
+  bool get _isOneTrainer =>
+      (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString().toLowerCase() ==
+      'onetoone';
+  List<Map<String, dynamic>> _oneStudents = [];
+  String? _oneNowId;
+
+  Future<void> _loadOneToOne() async {
+    if (!_isOneTrainer) return;
+    try {
+      final r = await http
+          .get(Uri.parse('${ApiEndpoints.baseUrl}/trainer/one-to-one'), headers: ApiHeaders.auth())
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200 || !mounted) return;
+      final d = jsonDecode(r.body);
+      setState(() {
+        _oneStudents = List<Map<String, dynamic>>.from(
+          ((d['students'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+        );
+        _oneNowId = d['nowId']?.toString();
+      });
+    } catch (e) {
+      debugPrint('1:1 load: $e');
+    }
+  }
+
+  /// 👤 "Your 1:1 classes today": time, student, stage, came / not yet + Start
+  Widget _oneToOneCard() {
+    Color stateColor(Map s) => s['state'] == 'now' ? accentGreen : (s['state'] == 'done' ? textSecondary : brandNavy);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xffDCE7EF)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('👤 Your 1:1 classes today',
+            style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w800, color: textPrimary)),
+        Text("One student at a time. Start at the student's time (up to 20 min early).",
+            style: GoogleFonts.poppins(fontSize: 11, color: textSecondary)),
+        if (_oneStudents.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('No 1:1 students yet — the manager will add them.',
+                style: GoogleFonts.poppins(fontSize: 12, color: textSecondary)),
+          ),
+        for (final s in _oneStudents)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: s['state'] == 'now' ? accentGreen.withValues(alpha: 0.07) : surfaceColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: s['state'] == 'now' ? accentGreen.withValues(alpha: 0.5) : const Color(0xffDCE7EF),
+              ),
+            ),
+            child: Row(children: [
+              SizedBox(
+                width: 84,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${s['slot']}'.split(' - ').first,
+                      style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w800, color: stateColor(s))),
+                  Text('to ${'${s['slot']}'.split(' - ').last}',
+                      style: GoogleFonts.poppins(fontSize: 10.5, color: textSecondary)),
+                ]),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${s['name']}',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700, color: textPrimary)),
+                  Text(
+                    '${s['language']} ${s['stageLabel']}'
+                    '${s['today'] is Map ? ' • ${s['today']['inClassNow'] == true ? '🔴 in class' : s['today']['status']}' : ''}',
+                    style: GoogleFonts.poppins(fontSize: 11, color: textSecondary),
+                  ),
+                ]),
+              ),
+              if (s['state'] == 'now')
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accentGreen,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: isStartingBroadcast || GlobalAudioOverlayController.currentCall != null
+                      ? null
+                      : () => _startTeacherAudioBroadcast(oneStudentId: '${s['_id']}'),
+                  child: Text('Start', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700)),
+                )
+              else
+                Text(s['state'] == 'done' ? 'done' : 'later',
+                    style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: textSecondary)),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   bool get _isClubTrainer =>
       (widget.teacherData['teacherSection'] ??
               widget.teacherData['section'] ??
@@ -2024,7 +2238,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
   /// [joinMerged] = this trainer's class is merged into another class today →
   /// join THAT class and teach together (speak + help). Their own class is not opened.
-  Future<void> _startTeacherAudioBroadcast({bool joinMerged = false}) async {
+  /// [oneStudentId] = 1:1 trainer starts the class of THIS student (else: the student whose time it is)
+  Future<void> _startTeacherAudioBroadcast({bool joinMerged = false, String? oneStudentId}) async {
     if (isStartingBroadcast) return;
     // 🔋 Vivo / Oppo / Xiaomi: allow "no battery limits" once, so the class isn't closed
     await BatteryGuard.check();
@@ -2041,8 +2256,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
     // 🗣 club trainer → the stage club (one room for every section / timing)
     final bool club = _isClubTrainer;
+    final bool one = _isOneTrainer; // 👤 1:1
     final String section = club
         ? "club"
+        : one
+        ? "onetoone"
         : language.toLowerCase() == "hindi"
         ? "none"
         : (widget.teacherData['section'] ??
@@ -2067,6 +2285,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           section,
           type: club ? 'club' : 'class',
           joinMerged: joinMerged,
+          oneStudentId: oneStudentId,
         ),
       ]);
       final client = results[0] as StreamVideo;
@@ -2111,6 +2330,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             ? ''
             : club
             ? 'Club'
+            : one
+            ? '1:1'
             : section.toUpperCase(),
         teacherId: teacherId,
       );
@@ -2124,7 +2345,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         ),
       );
       // joined another class (merged) → never overwrite that class's link
-      if (!club && !joinMerged)
+      if (!club && !one && !joinMerged)
         unawaited(_publishLiveLink(callId, language, stage, section));
 
       GlobalAudioOverlayController.removeOverlay();
@@ -2135,7 +2356,12 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           language: language,
           stage: stage,
           section: section,
-          enrolledStudents: club ? const [] : allAssignedStudents,
+          // 👤 1:1: only that student
+          enrolledStudents: club
+              ? const []
+              : one
+              ? allAssignedStudents.where((s) => '${s['_id']}' == (oneStudentId ?? _oneNowId ?? '')).toList()
+              : allAssignedStudents,
           teacherData: widget.teacherData,
           onCallEnded: () {
             if (mounted) setState(() {});
@@ -2191,6 +2417,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     String section, {
     String type = 'class',
     bool joinMerged = false,
+    String? oneStudentId,
   }) async {
     final teacherId =
         (widget.teacherData['_id'] ?? widget.teacherData['id'] ?? '')
@@ -2211,6 +2438,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 "type": type,
                 if (joinMerged)
                   "joinMerged": true, // 👥 teach together in the merged class
+                if (oneStudentId != null) "studentId": oneStudentId, // 👤 1:1 class of this student
               }),
             )
             .timeout(const Duration(seconds: 25));
@@ -2239,6 +2467,10 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     }
     if (res.statusCode == 401) {
       throw Exception("Session expired. Please log out and log in again.");
+    }
+    // 👤 1:1: "No 1:1 class right now. Next: Lokesh at 10:00 AM."
+    if (data['oneToOne'] == true && data['error'] != null) {
+      throw Exception(data['error'].toString());
     }
     if (data is Map && data['merged'] == true) {
       fetchAssignedStudentsSilent(); // show the "merged" card
@@ -2418,6 +2650,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                             ),
                           ]
                         : [
+                            if (MyShift.on) ...[
+                              _twoShiftCard(),
+                              const SizedBox(height: 16),
+                            ],
+                            if (_isOneTrainer) ...[
+                              _oneToOneCard(),
+                              const SizedBox(height: 16),
+                            ],
                             if (isDesktop)
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2815,6 +3055,13 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                     'Best students',
                     'Top students of this month',
                     () => Get.to(() => const BestStudentsScreen()),
+                  ),
+                  item(
+                    Icons.more_time_rounded,
+                    const Color(0xff7A5AF8),
+                    'Permissions & leaves',
+                    'Ask for permission • my hours',
+                    () => Get.to(() => const TrainerPermissionsScreen()),
                   ),
                   item(
                     Icons.support_agent_rounded,
@@ -5348,6 +5595,19 @@ class _TeacherBroadcastScreenState extends State<TeacherBroadcastScreen> {
                           const Color(0xFFC4320A),
                         ),
                       Obx(() => _mergeBar()),
+                      // 👀 manager watching from the admin portal
+                      ValueListenableBuilder<List<String>>(
+                        valueListenable: widget.call.watchers,
+                        builder: (_, names, __) => names.isEmpty
+                            ? const SizedBox.shrink()
+                            : _netBanner(
+                                Icons.visibility_rounded,
+                                names.length == 1
+                                    ? 'Manager ${names.first} is watching the class'
+                                    : 'Managers ${names.join(', ')} are watching the class',
+                                const Color(0xFF155A88),
+                              ),
+                      ),
                       ClassHandsBar(cc: cc), // ✋ raised hands
                       _tabBar(students.length),
                       Expanded(
