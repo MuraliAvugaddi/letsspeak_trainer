@@ -1492,7 +1492,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     fetchAssignedStudentsSilent();
-    _loadOneToOne(); // 👤 1:1 trainer: today's students
+    _loadOneToOne(); // 👤 1on1 trainer: today's students
     _initSocket();
     // 🔁 two shifts: 12:00 noon → online ↔ offline → reload my students + screen
     MyShift.version.addListener(_onMyShift);
@@ -1788,7 +1788,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
       'hindi';
 
   /// 🗣 club trainer (Section = "Club"): runs the stage club instead of a section class
-  // 👤 1:1 trainer: one student at a time, each at his own time
+  // 👤 1on1 trainer: one student at a time, each at his own time
   bool get _isOneTrainer =>
       (widget.teacherData['teacherSection'] ?? widget.teacherData['section'] ?? '').toString().toLowerCase() ==
       'onetoone';
@@ -1810,11 +1810,11 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         _oneNowId = d['nowId']?.toString();
       });
     } catch (e) {
-      debugPrint('1:1 load: $e');
+      debugPrint('1on1 load: $e');
     }
   }
 
-  /// 👤 "Your 1:1 classes today": time, student, stage, came / not yet + Start
+  /// 👤 "Your 1on1 classes today": time, student, stage, came / not yet + Start
   Widget _oneToOneCard() {
     Color stateColor(Map s) => s['state'] == 'now' ? accentGreen : (s['state'] == 'done' ? textSecondary : brandNavy);
     return Container(
@@ -1826,14 +1826,14 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
         border: Border.all(color: const Color(0xffDCE7EF)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('👤 Your 1:1 classes today',
+        Text('👤 Your 1on1 classes today',
             style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w800, color: textPrimary)),
         Text("One student at a time. Start at the student's time (up to 20 min early).",
             style: GoogleFonts.poppins(fontSize: 11, color: textSecondary)),
         if (_oneStudents.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text('No 1:1 students yet — the manager will add them.',
+            child: Text('No 1on1 students yet — the manager will add them.',
                 style: GoogleFonts.poppins(fontSize: 12, color: textSecondary)),
           ),
         for (final s in _oneStudents)
@@ -2238,7 +2238,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
   /// [joinMerged] = this trainer's class is merged into another class today →
   /// join THAT class and teach together (speak + help). Their own class is not opened.
-  /// [oneStudentId] = 1:1 trainer starts the class of THIS student (else: the student whose time it is)
+  /// [oneStudentId] = 1on1 trainer starts the class of THIS student (else: the student whose time it is)
   Future<void> _startTeacherAudioBroadcast({bool joinMerged = false, String? oneStudentId}) async {
     if (isStartingBroadcast) return;
     // 🔋 Vivo / Oppo / Xiaomi: allow "no battery limits" once, so the class isn't closed
@@ -2256,7 +2256,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
 
     // 🗣 club trainer → the stage club (one room for every section / timing)
     final bool club = _isClubTrainer;
-    final bool one = _isOneTrainer; // 👤 1:1
+    final bool one = _isOneTrainer; // 👤 1on1
     final String section = club
         ? "club"
         : one
@@ -2331,7 +2331,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
             : club
             ? 'Club'
             : one
-            ? '1:1'
+            ? '1on1'
             : section.toUpperCase(),
         teacherId: teacherId,
       );
@@ -2356,7 +2356,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
           language: language,
           stage: stage,
           section: section,
-          // 👤 1:1: only that student
+          // 👤 1on1: only that student
           enrolledStudents: club
               ? const []
               : one
@@ -2438,7 +2438,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
                 "type": type,
                 if (joinMerged)
                   "joinMerged": true, // 👥 teach together in the merged class
-                if (oneStudentId != null) "studentId": oneStudentId, // 👤 1:1 class of this student
+                if (oneStudentId != null) "studentId": oneStudentId, // 👤 1on1 class of this student
               }),
             )
             .timeout(const Duration(seconds: 25));
@@ -2468,7 +2468,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen>
     if (res.statusCode == 401) {
       throw Exception("Session expired. Please log out and log in again.");
     }
-    // 👤 1:1: "No 1:1 class right now. Next: Lokesh at 10:00 AM."
+    // 👤 1on1: "No 1on1 class right now. Next: Lokesh at 10:00 AM."
     if (data['oneToOne'] == true && data['error'] != null) {
       throw Exception(data['error'].toString());
     }
